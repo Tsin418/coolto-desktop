@@ -8,6 +8,8 @@ import { ApplicationSyncStore } from "../src/desktop/main/application-library/ap
 import { createPromptMessage, messageText } from "../src/desktop/main/agent-prompt-message.js";
 import { withoutHostBlocks } from "../src/agent/internal-prompt.js";
 import type { InterviewInput, ReminderInput } from "../src/tracker/child-types.js";
+import { followInterview } from "../src/tracker/interview-reminder-follow.js";
+import { resolveInstant } from "../src/tracker/zoned-instant.js";
 import { noop, openStore } from "./support/tracker-real-store.js";
 
 const at = (hours: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + hours * 3_600_000).toISOString();
@@ -99,4 +101,15 @@ test("a saved resume that is only read may come with its job; a draft being edit
   assert.match(text, /resume_id: r-1/u);
   assert.equal(withoutHostBlocks(text), "准备面试");
   assert.throws(() => createPromptMessage({ ...prompt, resumeReference: { ...prompt.resumeReference, source: "local" as const } }, []), /不能同时引用/u);
+});
+
+test("a new time written as a clock moves the reminder in the zone of the interview, wherever this computer is", () => {
+  for (const timezone of ["Asia/Shanghai", "America/New_York", "Europe/London"]) {
+    const round = { id: "round", scheduledAt: "2026-12-28T06:00:00.000Z", timezone, status: "scheduled" as const };
+    const instant = new Date(resolveInstant("2026-12-29T16:30", timezone)).toISOString();
+    const reminder = { id: "r", interviewRoundId: "round", title: "准备", remindAt: "2026-12-28T05:00:00.000Z", status: "scheduled", deliveredAt: null, dueAt: null };
+    const moved = (scheduledAt: string) => followInterview(round, { scheduledAt, timezone, status: "scheduled" }, [reminder as never], 0)[0]!.input.remindAt;
+    assert.equal(moved("2026-12-29T16:30"), moved(instant), timezone);
+    assert.equal(Date.parse(moved(instant)), Date.parse(instant) - 3_600_000, timezone);
+  }
 });
