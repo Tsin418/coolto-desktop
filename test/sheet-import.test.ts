@@ -38,6 +38,7 @@ async function world() {
   const ports: SheetImportPorts = {
     applications: {
       get: (id) => applications.getApplication(id),
+      list: (options) => applications.listApplications(options),
       prepareCreate: (input) => proposals.prepareCreate(validation.parseApplicationCreate(input)),
       prepareDelete: (id) => proposals.prepareDelete(id),
       executeProposal: (id) => proposals.execute(id),

@@ -5,6 +5,7 @@ import { ref } from "vue";
 import type { LocalClearResultView } from "@desktop/types";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { reloadPage } from "../app/reload-page";
+import { waitForWork } from "../app/running-work";
 import { useClearConfirmation } from "../composables/use-clear-confirmation";
 
 const props = defineProps<{ clear: () => Promise<LocalClearResultView> }>();
@@ -15,8 +16,8 @@ const error = ref<string>();
 
 async function clearDevice(press: MouseEvent): Promise<void> {
   result.value = undefined;
-  error.value = undefined;
-  if (!confirmed(press)) return;
+  error.value = waitForWork();
+  if (error.value || !confirmed(press)) return;
   clearing.value = true;
   try {
     result.value = (await props.clear()).status;

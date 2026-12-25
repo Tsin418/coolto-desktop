@@ -4,7 +4,6 @@
 
 .job-collected {
   position: fixed;
-  bottom: 24px;
   left: 50%;
   z-index: 40;
   display: flex;

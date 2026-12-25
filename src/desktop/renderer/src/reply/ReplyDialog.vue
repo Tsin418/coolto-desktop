@@ -12,11 +12,12 @@ import type { ReplyRequest } from "./open-reply";
 import { KIND_LABELS } from "./reply-labels";
 import { recordReply } from "./reply-record";
 import ReplyOptions from "./ReplyOptions.vue";
+import ReplyUncheckedNotice from "./ReplyUncheckedNotice.vue";
 import { useReply } from "./use-reply";
 import "./reply.css";
 
 const props = defineProps<{ api: DesktopApi; request: ReplyRequest }>();
-const emit = defineEmits<{ close: []; revise: [text: string] }>();
+const emit = defineEmits<{ close: []; revise: [text: string]; check: [] }>();
 const reply = useReply(props.api, props.request);
 const { data, error, kind, lang, length, to, body, subject, outdated, edited, rewrite, load } = reply;
 const focus = useLoopDialogFocus(leave);
@@ -101,6 +102,7 @@ function leave(): void {
         <button type="button" class="small-secondary-button" @click="load">{{ $t('重试') }}</button></p>
       <p v-else-if="!data" class="reply-note">{{ $t('正在读取…') }}</p>
       <div v-else class="loop-form">
+        <ReplyUncheckedNotice :api="api" :company="data.application.companyName" :stay="edited" @check="emit('check')" />
         <div class="reply-kinds" role="group" :aria-label="$t('回什么')">
           <button v-for="item in data.context.kinds" :key="item" type="button" :aria-pressed="kind === item"
             :data-testid="`reply-kind-${item}`" @click="kind = item">{{ kindLabel(item) }}</button>

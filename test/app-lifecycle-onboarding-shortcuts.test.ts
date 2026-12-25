@@ -10,6 +10,7 @@ interface ShortcutEvent {
 }
 type KeyListener = (event: ShortcutEvent) => void;
 const keyListeners = new Set<KeyListener>();
+let openDialogs: Array<{ matches(selector: string): boolean }> = [];
 (globalThis as unknown as { window: unknown }).window = {
   addEventListener: (type: string, listener: KeyListener) => {
     if (type === "keydown") keyListeners.add(listener);
@@ -18,7 +19,7 @@ const keyListeners = new Set<KeyListener>();
     if (type === "keydown") keyListeners.delete(listener);
   },
 };
-(globalThis as unknown as { document: unknown }).document = { querySelector: () => null };
+(globalThis as unknown as { document: unknown }).document = { querySelector: () => null, querySelectorAll: () => openDialogs };
 
 // Renderer modules use bundler resolution; a non-literal specifier keeps them
 // out of the Node tsc program while tsx still loads the real composable.
@@ -34,6 +35,7 @@ const { useAppLifecycle } = (await import(lifecycleModule)) as {
 
 let taskNotice: (conversationId: string) => void = () => undefined;
 let mailNotice: () => void = () => undefined;
+let reminderClick: (target: { applicationId: string; interviewId: string }) => void = () => undefined;
 
 function shell(platform: string, calls: string[]) {
   return {
@@ -43,7 +45,9 @@ function shell(platform: string, calls: string[]) {
     activeView: ref("chat"),
     agentTaskFocusRequest: ref(),
     browserPageHandoff: ref(),
-    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, fillPad: { onRecorded: () => () => undefined, onShowPage: () => () => undefined, close: async () => undefined }, calendar: { onOpenInterview: () => () => undefined }, mailboxes: {
+    desktopApi: { platform, browser: { onAppRequest: () => () => undefined }, fillPad: { onRecorded: () => () => undefined, onShowPage: () => () => undefined, close: async () => undefined }, calendar: {
+      onOpenInterview: (listener: typeof reminderClick) => { reminderClick = listener; return () => undefined; },
+    }, mailboxes: {
       onOpen: (listener: () => void) => { mailNotice = listener; return () => undefined; },
     }, agentTasks: {
       onOpenConversation: (listener: (id: string) => void) => { taskNotice = listener; return () => undefined; },
@@ -195,6 +199,51 @@ test("a task started in the settings asks about unsaved changes before its page 
     await settle();
     assert.deepEqual(calls, ["asked to leave"], "the panel stays when nothing else opened");
   } finally { unmount(); }
+});
+
+test("a mail, a shortcut or a task leaves the page alone while the user stays with an open dialog", async () => {
+  const dialogs = "../src/desktop/renderer/src/app/leave-dialogs.js";
+  const { leavingAsks } = await import(dialogs) as { leavingAsks(ask?: () => Promise<boolean>): void };
+  const calls: string[] = [];
+  let stay = true;
+  const { unmount } = mountComposable(() => useAppLifecycle(shell("win32", calls), ref(), ref(false)));
+  leavingAsks(async () => { calls.push("asked about the dialog"); return !stay; });
+  try {
+    for (const open of [mailNotice, () => press("n", { ctrlKey: true }), () => taskNotice("c2")]) {
+      open();
+      await settle();
+      assert.deepEqual(calls.splice(0), ["asked about the dialog"]);
+    }
+    stay = false;
+    mailNotice();
+    await settle();
+    assert.deepEqual(calls, ["asked about the dialog", "page today", "apply panel closed"]);
+  } finally { leavingAsks(undefined); unmount(); }
+});
+
+test("a dialog left behind is gone also when what opens is on the page it belongs to", async () => {
+  const { pageTurn } = await import("../src/desktop/renderer/src/app/leave-dialogs.js" as string) as { pageTurn: { value: number } };
+  const calls: string[] = [];
+  const renaming = ref<unknown>({ mode: "rename" });
+  const shown: unknown[] = [];
+  const { unmount } = mountComposable(() => useAppLifecycle({
+    ...shell("win32", calls), activeView: ref("tracker"), dialog: renaming, showTracker: (context: unknown) => { shown.push(context); },
+  }, ref(), ref(false)));
+  const open = async (...dialogs: string[]) => {
+    openDialogs = dialogs.map((kind) => ({ matches: (selector) => selector.includes(kind) }));
+    const before = pageTurn.value;
+    reminderClick({ applicationId: "a1", interviewId: "i1" });
+    await settle();
+    return pageTurn.value - before;
+  };
+  try {
+    assert.equal(await open(), 0, "nothing is open: the page keeps its place");
+    assert.equal(await open(".reply-dialog", ".apply-sheet"), 0, "these lie over every page");
+    assert.deepEqual(renaming.value, { mode: "rename" });
+    assert.equal(await open(".tracker-child-editor"), 1);
+    assert.equal(renaming.value, undefined);
+    assert.equal(shown.length, 3);
+  } finally { openDialogs = []; unmount(); }
 });
 
 test("a chat that cannot be opened says so instead of doing nothing", async () => {

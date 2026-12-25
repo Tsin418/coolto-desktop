@@ -4,7 +4,10 @@ import type {
   DataRestoreDesktopApi, RestoreCount, RestoreFileView, RestorePreview,
 } from "@desktop/types";
 import { translateSentences } from "../i18n/host-sentences.js";
+import { translate, translateFormat } from "../i18n/locale.js";
 import { ipcErrorText } from "../app/ipc-error-text.js";
+import { openForms } from "../app/open-forms.js";
+import { waitForWork } from "../app/running-work.js";
 import { restorableCount } from "./data-restore-view.js";
 
 /** Choose a file, enter its passphrase, see what it holds, confirm. */
@@ -47,6 +50,11 @@ export function useDataRestore(api: DataRestoreDesktopApi) {
 
   const apply = (): Promise<void> => run("apply", async () => {
     if (!preview.value) return;
+    // The page loads again afterwards: work it is doing, or text in a dialog behind this one, would be cut off.
+    const wait = waitForWork();
+    if (wait) throw new Error(wait);
+    const forms = openForms.titles().join(translate("、"));
+    if (forms) throw new Error(translateFormat("“{forms}”里填写的内容还没有保存，请先保存或关掉它，再恢复。", { forms }));
     const { counts, incomplete } = await api.apply(preview.value.restoreId);
     changed.value = true;
     if (incomplete) error.value = translateSentences(incomplete);

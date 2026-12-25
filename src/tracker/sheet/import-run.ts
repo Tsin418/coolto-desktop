@@ -1,14 +1,16 @@
 /** Saves chosen rows one after the other through the usual writes, and takes a whole batch back. */
 import type { ApplicationTrackerDetail } from "../child-types.js";
-import type { ApplicationCreateInput, ApplicationRecord } from "../types.js";
+import { recordStamp } from "../record-stamp.js";
+import type { ApplicationCreateInput, ApplicationRecord, ApplicationWriteProposal } from "../types.js";
 import type { SheetRecord } from "./plan.js";
 
-type Handle = Promise<{ id: string }>;
+type Handle = Promise<Pick<ApplicationWriteProposal, "id"> & Partial<Pick<ApplicationWriteProposal, "duplicate" | "jd">>>;
 type Run = (proposalId: string) => Promise<unknown>;
 
 export interface SheetImportPorts {
   applications: {
     get(id: string): Promise<ApplicationRecord>;
+    list(options: { jdId: string; limit: number }): Promise<{ items: readonly ApplicationRecord[] }>;
     prepareCreate(input: ApplicationCreateInput): Handle;
     prepareDelete(applicationId: string): Handle;
     executeProposal: Run;
@@ -19,7 +21,7 @@ export interface SheetImportPorts {
 export interface ImportedApplication {
   id: string;
   label: string;
-  /** What it looked like when the import was done with it; see `stampOf`. "" if unread: never deleted. */
+  /** What it looked like when the import was done with it; see `recordStamp`. "" if unread: never deleted. */
   stamp: string;
 }
 
@@ -39,12 +41,13 @@ export async function importRecords(
   into: ImportOutcome = { created: [], failed: [] }, now = Date.now(),
 ): Promise<ImportOutcome> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const started = new Date().toISOString();
   let done = 0;
   for (const record of records) {
     if (control.stopped?.()) break;
     const label = `${record.companyName} · ${record.roleName}`;
     try {
-      const id = await create(record, ports, timezone, now);
+      const id = await create(record, ports, timezone, now, { started, created: into.created });
       into.created.push({ id, label, stamp: await stampOf(id, ports).catch(() => "") });
     } catch (reason) {
       into.failed.push({ label, reason });
@@ -54,7 +57,9 @@ export async function importRecords(
   return into;
 }
 
-async function create(record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number): Promise<string> {
+async function create(
+  record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number, run: { started: string; created: readonly ImportedApplication[] },
+): Promise<string> {
   const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode, status, interview, note } = record;
   const proposal = await ports.applications.prepareCreate({
     companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode,
@@ -64,16 +69,19 @@ async function create(record: SheetRecord, ports: SheetImportPorts, timezone: st
       status: Date.parse(interview.at) >= now ? (status === "rejected" ? "canceled" : "scheduled") : "completed",
     } },
   });
+  // The table was compared with what was saved when it was shown. A notice, the chat or the fill window
+  // may have recorded this one since, while the rows before it were saved.
+  if (proposal.duplicate && proposal.jd) {
+    const { items } = await ports.applications.list({ jdId: proposal.jd.id, limit: 500 });
+    if (items.some((item) => item.createdAt >= run.started && !run.created.some(({ id }) => id === item.id))) {
+      throw new Error("刚才在别处已经记录过这条投递");
+    }
+  }
   return (await ports.applications.executeProposal(proposal.id) as ApplicationRecord).id;
 }
 
-/** Changes when the user, mail or the chat touched the record or something on it. */
-async function stampOf(id: string, ports: SheetImportPorts): Promise<string> {
-  const [application, detail] = await Promise.all([ports.applications.get(id), ports.detail(id)]);
-  const children = [...detail.interviews, ...detail.notes, ...detail.reminders]
-    .map((item) => `${item.id}@${item.updatedAt}`).sort();
-  return [application.updatedAt, application.status, ...children].join("|");
-}
+const stampOf = (id: string, ports: SheetImportPorts): Promise<string> =>
+  recordStamp(id, { get: ports.applications.get, detail: ports.detail });
 
 export interface UndoOutcome {
   removed: number;

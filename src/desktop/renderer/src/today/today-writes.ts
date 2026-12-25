@@ -38,9 +38,11 @@ export async function moveTo(application: ApplicationRecord, target: Application
   await transition(application.id, target);
 }
 
-export async function transition(applicationId: string, toStatus: ApplicationStatus, correction = false): Promise<void> {
+/** `undone`: takes that step back. One that has moved on since, by mail or in a chat, stays where it is. */
+export async function transition(applicationId: string, toStatus: ApplicationStatus, undone?: ApplicationStatus): Promise<void> {
+  if (undone && (await desktopApi.applications.get(applicationId)).status !== undone) return;
   const proposal = await desktopApi.applications.prepareTransition({
-    applicationId, transition: { toStatus, reason: null, ...(correction ? { correction: true } : {}) },
+    applicationId, transition: { toStatus, reason: null, ...(undone ? { correction: true } : {}) },
   });
   await desktopApi.applications.executeProposal(proposal.id);
 }

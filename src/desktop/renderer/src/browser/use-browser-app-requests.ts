@@ -8,8 +8,8 @@ export function useBrowserAppRequests(
   app: {
     /** False when the user wants to stay, as with experiences that are not saved. */
     mayLeave(): Promise<boolean>;
-    openJob(jdId: string): void;
-    recordApplication(initial: Partial<ApplicationCreateInput>): void;
+    openJob(jdId: string): unknown;
+    recordApplication(initial: Partial<ApplicationCreateInput>): unknown;
   },
 ): void {
   let unsubscribe: (() => void) | undefined;
