@@ -36,3 +36,20 @@ test("pasted links are read one by one; the unread say why, and the ticked are s
   await nextTick();
   assert.equal(list.rows.value[0].state, "saved");
 });
+
+test("another paste reads the new links by itself, also while others are being read, and leaves the failed alone", async () => {
+  const links = ref(["1", "3"].map((id) => `https://a.example/${id}`));
+  const list = effectScope().run(() => useJdLinks(() => links.value, () => undefined))!;
+  const first = list.read(true);
+  links.value = [...links.value, "https://a.example/4"];
+  await nextTick();
+  void list.read(true);
+  await first;
+  assert.deepEqual(list.rows.value.map((row: any) => row.state), ["read", "unread", "known"]);
+  const reason = list.rows.value[1].reason;
+  list.rows.value[1].reason = "tried before";
+  await list.read(true);
+  assert.equal(list.rows.value[1].reason, "tried before");
+  await list.read();
+  assert.equal(list.rows.value[1].reason, reason);
+});

@@ -30,6 +30,8 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
   const pages = useJobPageOpening();
   let cancelled = false;
   let closed = false;
+  /** Links were pasted while others were being read. */
+  let more = false;
   onBeforeUnmount(() => {
     closed = true;
     if (reading.value) pages.stop();
@@ -49,12 +51,13 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
   const readable = computed(() => rows.value.filter((row) => row.state === "read"));
   const chosen = computed(() => readable.value.filter((row) => !unticked.value.has(row.url)));
 
-  async function read(): Promise<void> {
-    if (reading.value) return;
+  /** `fresh`: only the links not tried yet, as after another paste. */
+  async function read(fresh = false): Promise<void> {
+    if (reading.value) { more ||= fresh; return; }
     reading.value = true;
-    cancelled = false;
+    cancelled = more = false;
     result.value = undefined;
-    const queue = [...waiting.value];
+    const queue = waiting.value.filter((row) => !fresh || row.state === "waiting");
     // Only a help: without the library a saved job is still found when it is saved.
     const saved = await desktopApi.jobAssets.get().then(({ jds }) => jds, () => []);
     const next = async (): Promise<void> => {
@@ -62,6 +65,7 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
     };
     await Promise.all(Array.from({ length: AT_ONCE }, next));
     reading.value = false;
+    if (more && !closed && !cancelled) await read(true);
   }
 
   async function readOne(row: LinkRow, saved: ReadonlyArray<{ sourceUrl: string | null }>): Promise<void> {

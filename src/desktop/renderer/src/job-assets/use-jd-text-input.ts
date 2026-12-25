@@ -86,6 +86,7 @@ export function useJdTextInput(options: {
     await nextTick();
     if (seed?.fields && form.value.rawText.trim() === pasted.replace(/\r\n?/gu, "\n").trim()) apply(seed);
     if (!form.value.rawText.trim()) return;
+    if (seed?.read && source.link.value) return fillFrom(source.read(source.link.value));
     await nextTick();
     if (source.choices.value.length) options.help.value?.focus();
     else if (!form.value.title.trim()) options.titleInput.value?.focus();
