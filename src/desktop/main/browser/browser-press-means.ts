@@ -1,5 +1,6 @@
 import type { ClickTargetHint, PressEvidence } from "./browser-click-target.js";
 import { plainWords, shownBy } from "./browser-click-words.js";
+import { KEEPS_A_DRAFT } from "./browser-safe-here.js";
 import { bareWords, safeWordsOf, type SafeWords } from "./browser-safe-words.js";
 import { WINDOW } from "./browser-step-script.js";
 
@@ -36,12 +37,13 @@ const DOES = new RegExp([
   "(?:投递|投出|发送|送出|寄出|递交|提交|报名)(?![前后过的]|记录|进度|页|表|列表|箱|时)", "(?:完成|自动|立即|直接)申请(?!表|人)", "打招呼",
   `(?:发送?|推[送荐]|展示|公开|开放|释放|同步|转[发交]?|分享|共享|提供)[^，,]{0,6}(?:给|到|至|向)[^，,]{0,8}${WHO}`, `(?:告[知诉]|通知|提醒|联系|抄送)[^，,]{0,8}${WHO}`,
   `(?:向|对|给)[^，,]{0,10}${WHO}[^，,]{0,10}(?:公开|开放|展示|可见|推荐|发|表示|推送|显示)`, `${WHO}[^，,]{0,6}(?:看[到见]|收到|查看|联系|获取|可见)`,
-  "公开(?!课|赛)|可见|授权|感兴趣|同意|接受|放弃|拒绝|承诺|预约|预定|签署|签约|续费|扣[费除]|消耗|购买|支付|撤[回销]|释放|人才库",
+  "公开(?!课|赛|发表)|可见|授权|感兴趣|同意|接受|放弃|拒绝|承诺|预约|预定|签署|签约|续费|扣[费除]|消耗|购买|支付|撤[回销]|释放|人才库",
   "\\b(?:publish|submit|send|sent|shar|notif|tell|forward|withdraw|declin|accept|authori[sz]|consent|agree|book|reserv|charg|renew|subscrib|appl(?=y|ies)|messag|contact|sync|releas)(?:e|y|ies|ied|es|ed|s|d|ing)?\\b(?! (?:the |these |your |all )?(?:filters?|changes|sort))",
-  "\\b(?:visible|public|discoverable)\\b", `(?<=\\b${OTHERS} (?:will|can|may) (?:be able to )?)(?:see|view|find|receive|contact|message)\\b`,
+  "\\b(?:visible|public|discoverable|go(?:es)? live)\\b", `(?<=\\b${OTHERS} (?:will|can|may) (?:be able to )?)(?:see|view|find|receive|contact|message)\\b`,
   // What cannot be taken back is not a harmless choice.
   "(?:不[可能得]|无法)(?:再(?:次)?)?(?:进行)?(?:修改|更改|撤[回销]|取消|变更|重选|反悔)", "\\b(?:cannot|can't|can not) be (?:changed|undone|edited|reversed|modified)\\b|\\b(?:is|are) final\\b", "\\byou (?:like|are interested)\\b",
 ].join("|"), "giu");
+const SEEN_BY_OTHERS = new RegExp(`${WHO}[^，,]{0,6}(?:看[到见]|收到|知道|可见)|\\b${OTHERS} (?:will|can|may) (?:see|know|be told)\\b`, "giu");
 /** What only becomes possible, or does not happen: "保存后可继续投递", "不会发送给企业". */
 const NOT_BY_ITSELF = new RegExp(`(?:可以?|能够?|不会?|不对外|无法|没有|未|重新|再次?|随时|方可|才能?|请|前往|需要?|继续|最后|然后|随[^，,]{0,8}|\\b(?:not|never|later|before|(?<!${OTHERS} )(?:can|may))(?: be)?)\\s*$`, "iu");
 /** In between, the page speaks of looking first, or of another press. */
@@ -54,14 +56,14 @@ const THIS_ONE = /^(?:此处|这里|卡片|岗位|职位|选项|任[意一何].*
  * only what is known counts, for a page can put the rest in any words.
  */
 const HARMLESS = new RegExp([
-  "^(?:[，,、\\s]|系统|我们|页面|平台|网页|您|你|的|所有|全部|已填写?的?|内容|信息|将|会|即|就|便|则|自动|直接|立即|智能|为|帮|给|仍|还|也|方|才|都|再|逐步|按[^，,]{1,8})*(?:" +
+  "^(?:[，,、\\s]|系统|我们|页面|平台|网页|您|你|的|所有|全部|已填写?的?|内容|信息|列表|结果|职位|将|会|即|就|便|则|自动|直接|立即|智能|为|帮|给|仍|还|也|方|才|都|再|逐步|按[^，,]{1,8})*(?:" +
     "(?:可以?|能够?)(?![见被])|随(?:本次)?(?:申请|投递)|不会|不影响|不代表|无需|请|点击|随时|重新|继续|查看|看到|浏览|阅读|显示|展示(?![^，,]{0,4}给)|展开|收起|打开|弹出|进入|跳转|前往|返回|回到|加载|刷新|搜索|筛选|匹配|排序|排列|切换|翻|预览|下载|" +
-    "保存|存[入为]草稿|解析|识别|读取|提取|填[写入充]?|添加|新增|编辑|修改|更改|调整|完善|补充|选择|更新(?:列表|结果|页面|职位)|关闭|隐藏)",
+    "保存|存[入为]草稿|解析|识别|读取|提取|填[写入充]?|添加|新增|编辑|修改|更改|调整|完善|补充|选择|更新(?:列表|结果|页面|职位)|(?<=(?:列表|结果|职位)[^，,]{0,6})更新|关闭|隐藏|\\d+ ?[天小][^，,]{0,3}有效)",
   "^(?:[\\s,]|(?:it|this|we|the (?:page|list|system|results?|text)|will|to|you|your (?:progress|answers?|changes?|draft)|be|is|are|automatically|then|still|a job title|the (?:document|job|role|card))\\b)*(?:" +
     "(?:can|may)\\b(?! be (?:seen|viewed|found))|(?:view|see|open|show|display|load|expand|collapse|read|learn|search|filter|sort|match|refresh|go|return|take|edit|change|add|select|choose|continue|save|keep|parse|fill|preview|download|browse|find)(?:s|e?d|ing|n)?\\b|not\\b|never\\b|kept\\b|shown\\b|apply (?:your |the )?filters?\\b)",
 ].join("|"), "iu");
 /** Words right after the press that say what follows it. */
-const FOLLOWS = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|[，,]|\b(?:will|means?|counts? as|automatically)\b/iu;
+const FOLLOWS = /(?<!立)即(?![可使时日刻便])|就(?![业职读近])|则|将(?!来)|(?<![机社协晚年宣讲不])会(?![议员计展场])|(?<!最)后(?![端台续勤期])|视[为同]|等[同于]|表示|代表|意味着?|默认|[=＝→，,]|\b(?:will|means?|counts? as|automatically)\b/iu;
 const WHEN_EN = /^\s*(?:(?:by|once|when(?:ever)?|after|if|as soon as|upon)\b[^,]{0,12}?\s)?$/iu;
 /** The verb after "Opening a role". */
 const THEN_EN = /\b(?:will|may|can|[a-z]+(?<!s)s)\b/iu;
@@ -100,7 +102,7 @@ function saidToFollow(sentence: string, names: readonly string[], kinds: readonl
       if (end >= 0 && meansThis(said.slice(0, found.index + found[0].length + end), names, kinds)) return rest.slice(isClause ? end + 1 : end);
       continue;
     }
-    const lead = FOLLOWS.exec(rest);
+    const lead = /一[经旦][^，,]{0,4}$/u.test(before) ? /^/u.exec(rest) : FOLLOWS.exec(rest);
     if (!lead || lead.index > 10 || /[，,]/u.test(lead[0]) && !/(?:一[经旦]|如果?|若|只要)[^，,]{0,6}$/u.test(before)) continue;
     if (meansThis(said.slice(0, found.index + found[0].length + lead.index), names, kinds)) return rest.slice(lead.index + lead[0].length);
   }
@@ -119,6 +121,14 @@ function consequence(sentence: string, names: readonly string[], kinds: readonly
   }));
 }
 
+/** Whether it states an effect and names no button at all: beside "保存", "以下信息对所有招聘者可见" speaks of what is saved. */
+function statesEffect(sentence: string, kinds: readonly string[], isChange: boolean): boolean {
+  const areOwn = [...sentence.matchAll(PRESS)].map(([word]) => kindsOfPress(word).some((kind) => kind !== "any" && kinds.includes(kind)));
+  if (isChange ? areOwn.includes(false) : !areOwn.includes(true)) return false;
+  const effects = isChange ? DOES : SEEN_BY_OTHERS;
+  return [...sentence.replace(NAMED, "").matchAll(effects)].some((found) => !NOT_BY_ITSELF.test(sentence.slice(0, found.index)));
+}
+
 /** The words of the page that say a press here sends, tells others or binds the user, else "". */
 export function pressMeans(hint: ClickTargetHint, evidence: PressEvidence, isAskedInForm: boolean): string {
   const shown = shownBy(hint);
@@ -133,7 +143,10 @@ export function pressMeans(hint: ClickTargetHint, evidence: PressEvidence, isAsk
   if (kinds.length && !words.some((kind) => ["leave", "no", "refuse"].includes(kind))) kinds.push("any");
   // Beside other questions, "勾选即表示同意" speaks of a tick somewhere in the form.
   const lines = isChosen && isAskedInForm ? [evidence.asked, evidence.over, evidence.title] : [hint.beside, evidence.over, evidence.title, evidence.asked, evidence.near];
+  // Beside the questions of a form such a sentence speaks of the whole form.
+  const isChange = words.some((kind) => ["save", "edit"].includes(kind)) && !shown.some((text) => KEEPS_A_DRAFT.test(text));
   const isTheirs = (said: string): boolean => {
+    if (!isAskedInForm && (isChange || words.includes("look")) && statesEffect(said, kinds, isChange)) return true;
     const follows = saidToFollow(said, names, kinds);
     return follows !== null && follows.trim().length > 1 && !HARMLESS.test(follows) || consequence(said, names, kinds);
   };

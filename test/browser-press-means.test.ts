@@ -65,11 +65,15 @@ test("what a press does by the words of the page has to be known as harmless, no
   for (const [text, more] of [
     ["保存", plain("名片一经保存，HR 搜索时就能看到")], ["查看", plain("查看后视为已签收")], ["View details", plain("Opening the document counts as acceptance.")], ["确定", { ...plain("确定即开通该地区的职位短信提醒，每条 0.1 元"), evidence: { title: "选择城市", picks: true } }],
     ["后端开发工程师", card("Opening a role sends your profile to the employer.")], ["保存", plain("保存后将生成新的订单")], ["展开全部", plain("展开后计时开始")], ["Save", plain("Once you save, the timer starts.")], ["Save", plain("Saving locks this section.")],
+    ["后端开发工程师", card("单击卡片=右滑喜欢")], ["确定", { ...plain("志愿一经确定不得更改"), evidence: { title: "选择城市", picks: true } }], ["Save", plain("Changes go live for employers the moment you save.")],
+    ["展开全部", plain("对方能看到您展开过这一段")], ["添加工作经历", plain("新增内容实时对已沟通企业可见")], ["保存", plain("以下信息对所有招聘者可见")],
     ["北京", shape("filter", "选择后立即生效且计入次数")], ["上传简历", plain("上传后将替换企业收到的版本")],
   ] as Array<[string, More]>) assert.equal(pressed(text, more), null, more.beside);
   for (const [text, more] of [
     ["保存", plain("保存后将自动刷新列表")], ["查看", plain("查看后可下载")], ["View details", plain("Opening the document may take a moment. Viewing it shows the full text.")], ["后端开发工程师", card("Clicking a job title opens its details.")], ["Save", plain("Once you save, you can still edit this section.")],
-    ["Save", plain("Read about what you will do here")], ["展开全部", plain("负责产品上线后的数据分析，阅读需求文档，会与多个团队协作")], ["保存", plain("请仔细核对，修改后请重新上传成绩单")], ["上传简历", plain("上传后，系统将识别并填入教育经历")], ["搜索", plain("搜索结果会按时间排序")], ["北京", shape("filter", "选择后将显示该城市的职位")],
+    ["Save", plain("Read about what you will do here")], ["展开全部", plain("负责产品上线后的数据分析，阅读需求文档，会与多个团队协作")], ["保存", plain("请仔细核对，修改后请重新上传成绩单")], ["上传简历", plain("上传后，系统将识别并填入教育经历")], ["搜索", plain("搜索结果会按时间排序")], ["北京", shape("filter", "选择后将显示该城市的职位")], ["北京", shape("filter", "选择后列表会自动更新")],
+    ["保存草稿", plain("草稿保存后 30 天内有效")], ["上一步", { ...plain("返回上一步不会丢失已填写的内容"), around: FORM }], ["保存", { ...plain("您的信息将提供给招聘团队"), around: FORM }], ["保存", plain("未经您同意不会向企业展示联系方式")],
+    ["保存", plain("投递后，HR 会在 7 天内查看您的简历")], ["展开全部", plain("完成用户调研后将结论同步给公司")],
   ] as Array<[string, More]>) assert.notEqual(pressed(text, more), null, `${text}: ${more.beside}`);
 });
 

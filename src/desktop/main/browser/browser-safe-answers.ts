@@ -114,7 +114,7 @@ export function answerDoes(texts: readonly string[], asked: string, place: Answe
 }
 
 /** A tick that tells others is no fact about the user, also among the questions of a form. */
-const TELLS_OTHERS = /^(?:并|同时|请)?(?:帮我|自动)?(?:通知|告诉|告知|联系|邮件|短信|抄送|转发|分享|同步|推荐给|订阅|公开|发[送布])(?!过|员|能力)|^(?:每[日天周月]|定期|及时)?(?:推送|接收|收到|接受)[^，。]{0,10}(?:推送|通知|提醒|邮件|短信|资讯|推荐|岗位|职位)|^(?:please )?(?:send|email|text|alert|remind|keep) me\b|\b(?:job alerts?|newsletters?)\b|^(?:please )?(?:notify|tell|e-?mail|text|contact|share|sync|forward|subscribe|publish|post)\b/iu;
+const TELLS_OTHERS = /(?:替|帮|代|为)我|^(?:并|同时|请)?(?:帮我|自动)?(?:通知|告诉|告知|联系|邮件|短信|抄送|转发|分享|同步|推荐给|订阅|公开|发[送布])(?!过|员|能力)|^(?:每[日天周月]|定期|及时)?(?:推送|接收|收到|接受)[^，。]{0,10}(?:推送|通知|提醒|邮件|短信|资讯|推荐|岗位|职位)|^(?:please )?(?:send|email|text|alert|remind|keep) me\b|\b(?:job alerts?|newsletters?)\b|^(?:please )?(?:notify|tell|e-?mail|text|contact|share|sync|forward|subscribe|publish|post)\b/iu;
 
 /** A switch or a tick that only narrows a list down. */
 const NARROWS = /^(?:只|仅)(?:看|显示|限|展示|要|查看)|^(?:隐藏|不看|排除|过滤|不显示)|\bonly\b|^(?:hide|exclude|include|show) /iu;

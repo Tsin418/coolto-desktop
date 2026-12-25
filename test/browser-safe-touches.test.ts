@@ -11,7 +11,7 @@ import { safeClick } from "../src/desktop/main/browser/browser-safe-clicks.js";
 const shape = (part: PressEvidence["part"], more: Partial<PressEvidence> = {}): More => ({ tagName: "DIV", type: null, typeAttribute: null, evidence: { part, ...more } });
 
 test("a tab, a filter or a heading that speaks of sending, contact, visibility or a decision is the user's", () => {
-  for (const text of all("简历直达|找人内推|帮我投|批量打招呼|一键沟通全部|换电话|加入人才库|离职-随时到岗|在职-看看机会|简历开放给猎头|解锁招聘者联系方式|感兴趣|公开简历|Refer me|Get referred|Message all|Open to work|Unlock contacts")) {
+  for (const text of all("简历直达|找人内推|帮我投|批量打招呼|一键沟通全部|换电话|加入人才库|离职-随时到岗|在职-看看机会|在线|隐身|简历开放给猎头|解锁招聘者联系方式|感兴趣|公开简历|Refer me|Get referred|Message all|Open to work|Unlock contacts")) {
     for (const part of ["tab", "filter", "fold"] as const) assert.equal(pressed(text, shape(part)), null, `${part}: ${text}`);
   }
 });
@@ -49,7 +49,8 @@ test("yes to a question about the user is an answer, yes to going ahead is not",
 test("a day that is a visit or cannot be taken back is the user's", () => {
   const day = (more: Partial<PressEvidence>) => pressed("18", shape("day", more));
   for (const over of all("选择到访日期|请选择参观时间|Choose a day for your visit|选择日期，点选后不可修改|请选择签约日期")) assert.equal(day({ over }), null, over);
-  for (const over of all("最早到岗日期|毕业时间|Start date")) assert.equal(day({ over }), "answer", over);
+  for (const over of all("最早到岗日期|毕业时间|Start date")) assert.equal(pressed("18", { ...shape("day", { over }), around: { typed: 1 } }), "answer", over);
+  assert.equal(pressed("18", { ...shape("day", { over: "请选择答复的日期" }), around: { typed: 0 } }), null, "no field is there that could ask for it");
 });
 
 test("a tour of the page may be skipped, a step of a form not without knowing what follows", () => {

@@ -64,9 +64,9 @@ const THEIRS = "(?:hr|recruiters?|employers?|boss|compan(?:y|ies)|jobs?|position
 const TELLS = new RegExp([
   `[/:](?:[\\w-]+-)?(?:share|publish|refer|invite|forward|unlock|grant|accept|decline|reject|join|subscribe)(?:-(?:to|with|for)-[\\w-]+|-(?:resume|cv|profile|contact))?${LAST}`,
   // "/confirm-attendance", "/share-my-profile": whatever stands beside the word, unless that only names something about it.
-  `[/:](?:[\\w-]+-)?(?:share|refer|invite|forward|unlock|accept|decline|notify|nudge|exchange|attend(?:ance)?|rsvp|opt-in|express-interest)(?!-(?:options?|counts?|settings?|status|dates?|times?|types?|reasons?|lists?|info)\\b)(?:-[\\w-]+)?${LAST}`,
+  `[/:](?:[\\w-]+-)?(?:share|refer|invite|forward|unlock|accept|decline|notify|nudge|exchange|attend(?:ance)?|rsvp|opt-in|express-interest|reveal|like|open-to)(?!-(?:options?|counts?|settings?|status|dates?|times?|types?|reasons?|lists?|info)\\b)(?:-[\\w-]+)?${LAST}`,
   `[/:](?:share|referral|invitation|message|chat|conversation|friend|appointment|booking|order|payment|contact)s?/(?:create|add|new|send|start|confirm|request|pay)${LAST}`,
-  `[/:](?:pay|(?:referral|booking|appointment|payment)s?)${LAST}`, `/(?:im|chat|conversation|hr)s?/(?:[^/]+/)?messages?${LAST}`, `/${THEIRS}/(?:[^/]+/)?(?:contact|call|phone)${LAST}`,
+  `[/:](?:pay|(?:referral|booking|appointment|payment)s?)${LAST}`, `/(?:agreement|contract)s?/(?:[^/]+/)?sign[\\w-]*${LAST}`, `/(?:e?mail|sms)s?/(?:[^/]+/)?(?:dispatch|deliver|reply)${LAST}`, `/(?:im|chat|conversation|hr)s?/(?:[^/]+/)?messages?${LAST}`, `/${THEIRS}/(?:[^/]+/)?(?:contact|call|phone)${LAST}`,
   `[/:](?:set-?|update-?)?(?:[\\w-]+-)?(?:visibility|visible|open-?to-?work|make-?public|set-?public|background-?check|talent-?(?:pool|community))${LAST}`,
   `/(?:offer|contract|agreement)s?/(?:[^/]+/)?(?:sign|confirm|reply)${LAST}`, `/(?:resume|cv|application|account)s?/(?:[^/]+/)?(?:delete|remove|cancel|authori[sz]e)${LAST}`,
 ].join("|"), "u");

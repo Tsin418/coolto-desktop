@@ -76,7 +76,7 @@ test("words that ask or greet somebody are a message, unless a form asks for the
 
 test("a tick that tells others is the user's in a form as well", () => {
   const tick = (text: string) => pressed(text, { ...option("", { alone: "tick", sends: true }), around: FORM });
-  for (const text of all("同时将我的简历加入猎头库|把我的联系方式提供给合作方|加入候选人名单|通知我的内推人|同时发送给猎头|Notify my referrer")) assert.equal(tick(text), null, text);
+  for (const text of all("职位有更新时替我重新投递|到期后帮我续期|同时将我的简历加入猎头库|把我的联系方式提供给合作方|加入候选人名单|通知我的内推人|同时发送给猎头|Notify my referrer")) assert.equal(tick(text), null, text);
   for (const text of all("有客户沟通经验|暂无工作经历|发过论文|通讯地址相同")) assert.equal(tick(text), "answer", text);
 });
 
