@@ -15,6 +15,7 @@ const job = (id: string, over: Record<string, unknown> = {}) => ({
 });
 let jds = ["a", "b", "c", "d"].map((id) => job(id));
 let readable = true;
+let recorded: Record<string, string> = {};
 const kept = new Map<string, string>();
 (globalThis as any).window = {
   localStorage: {
@@ -27,6 +28,10 @@ const kept = new Map<string, string>();
       return { jds: structuredClone(jds), resumes: [], deliveryResumeFiles: [] };
     } },
     profile: { get: async () => ({}) },
+    applications: { get: async (id: string) => {
+      if (!recorded[id]) throw new Error("投递不存在");
+      return { companyName: recorded[id] };
+    } },
   },
 };
 const { useApplyQueue } = await import(new URL("../src/desktop/renderer/src/app/use-apply-queue.ts", import.meta.url).href);
@@ -37,20 +42,33 @@ const reload = async () => {
   return queue;
 };
 
-beforeEach(() => { jds = ["a", "b", "c", "d"].map((id) => job(id)); readable = true; kept.clear(); });
+beforeEach(() => {
+  jds = ["a", "b", "c", "d"].map((id) => job(id)); readable = true; recorded = { x: "星河科技" }; kept.clear();
+});
 
 test("after the page is loaded again the queue is where it was, with what it carried", async () => {
   const before = useApplyQueue();
   await before.start(["a", "b", "c", "d"]);
   await before.advance();
   before.carry({ way: "referral" });
-  before.remember({ applicationId: "x", name: "a" });
+  before.remember({ applicationId: "x", name: "星河科技" });
+  assert.ok(![...kept.values()].some((value) => value.includes("星河科技")), "no company name on disk");
   const after = await reload();
   assert.equal(after.current(), "b");
   assert.deepEqual(after.state.value.ids, before.state.value!.ids);
   assert.deepEqual(after.state.value.carried, { way: "referral" });
-  assert.deepEqual(after.state.value.last, { applicationId: "x", name: "a" });
+  assert.deepEqual(after.state.value.last, { applicationId: "x", name: "星河科技" });
   assert.deepEqual([...after.state.value.reasons], [...before.state.value!.reasons]);
+});
+
+test("an application that cannot be read any more is not named", async () => {
+  const before = useApplyQueue();
+  await before.start(["a", "b"]);
+  before.remember({ applicationId: "x", name: "星河科技" });
+  recorded = {};
+  const after = await reload();
+  assert.equal(after.current(), "a");
+  assert.equal(after.state.value.last, undefined);
 });
 
 test("jobs deleted or applied for meanwhile are passed over", async () => {

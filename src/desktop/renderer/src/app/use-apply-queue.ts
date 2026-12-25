@@ -30,6 +30,13 @@ async function readJobs(): Promise<Map<string, JobRepositoryJd>> {
   return new Map(jds.map((jd) => [jd.id, jd]));
 }
 
+/** The one recorded last, under its name as it is now; nothing when it cannot be read. */
+async function named(applicationId: string | undefined): Promise<QueueState["last"]> {
+  if (!applicationId) return undefined;
+  return desktopApi.applications.get(applicationId)
+    .then(({ companyName }) => ({ applicationId, name: companyName }), () => undefined);
+}
+
 /**
  * Saved jobs applied for one after another. The panel may be closed for another page or the browser
  * and opened again, and the queue is still there after the page is loaded again. A job in it counts
@@ -49,13 +56,14 @@ export function useApplyQueue(reportError: (message: string) => void = () => und
   /** Picks up where the page was left. Jobs deleted or applied for since are passed over. */
   async function revive(left: QueueState): Promise<void> {
     // Jobs that cannot be read now are tried again at the next load.
-    const jobs = await readJobs().catch(() => undefined);
+    const [jobs, last] = await Promise.all([readJobs().catch(() => undefined), named(left.last?.applicationId)]);
     if (!jobs || state.value || summary.value) return;
     const there = (id: string) => jobs.get(id)?.archived === false;
     const ids = left.ids.filter(there);
     let index = left.ids.slice(0, left.index).filter(there).length;
     while (index < ids.length && jobs.get(ids[index]!)!.applications.length) index += 1;
-    keep(index < ids.length ? { ...left, ids, index } : undefined);
+    const { last: _unnamed, ...rest } = left;
+    keep(index < ids.length ? { ...rest, ids, index, ...(last ? { last } : {}) } : undefined);
   }
   const left = readQueue();
   if (left) void revive(left);
