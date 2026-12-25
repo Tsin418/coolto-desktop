@@ -16,8 +16,14 @@ Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText
 (globalThis as any).localStorage = { getItem: () => null, setItem: () => undefined };
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
+let offered: any;
+let pending: any;
 const api = {
-  applications: { get: async () => applicationRecord("星河科技", { id: "a", jdId: null }) },
+  applications: {
+    get: async () => offered ?? applicationRecord("星河科技", { id: "a", jdId: null }),
+    prepareUpdate: async ({ changes }: any) => { pending = changes; return { id: "u" }; },
+    executeProposal: async () => { offered = { ...offered, ...pending }; return offered; },
+  },
   tracker: { overview: async () => ({ interviews: [
     interviewRecord("done", { applicationId: "a", status: "completed", scheduledAt: day(-5) }),
     interviewRecord("next", { applicationId: "a", roundNumber: 2, scheduledAt: day(5) }),
@@ -74,4 +80,20 @@ test("a follow-up never calls an interview that is still to come one that took p
   const then = new Date(day(-5));
   assert.match(page.body(), new RegExp(`我在${then.getMonth() + 1}月${then.getDate()}日参加了`, "u"));
   page.unmount();
+});
+
+test("a refusal or an acceptance that was sent also records the answer, and can be taken back", async () => {
+  for (const [kind, decision, label] of [["decline", "declined", /发了，记为已婉拒/u], ["accept", "accepted", /发了，记为已接受/u]] as const) {
+    offered = applicationRecord("星河科技", { id: "a", jdId: null, status: "offer", offer: { decision: "pending", salary: "30k" } });
+    const page = await open(kind);
+    await page.click("reply-copy");
+    assert.match((page.find("reply-record") as FakeNode).text, label);
+    assert.equal(offered.offer.decision, "pending", "copying decides nothing");
+    await page.click("reply-record");
+    assert.equal(offered.offer.decision, decision);
+    await page.click("reply-undo");
+    assert.deepEqual([offered.offer.decision, offered.offer.salary, notes.size], ["pending", "30k", 0]);
+    page.unmount();
+  }
+  offered = undefined;
 });
