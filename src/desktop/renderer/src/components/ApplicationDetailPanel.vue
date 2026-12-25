@@ -159,6 +159,7 @@ function save(): void {
       v-else-if="activeTab === 'schedule'"
       :interviews="detail.interviews"
       :reminders="detail.reminders"
+      :closed="application.status === 'rejected'"
       :busy="busy"
       :focus-interview-id="focusInterviewId"
       :calendar-supported="calendarSupported"

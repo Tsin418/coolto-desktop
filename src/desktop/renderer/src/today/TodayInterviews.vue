@@ -4,16 +4,17 @@ import { computed } from "vue";
 
 import type { InterviewRound } from "@desktop/types";
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
-import type { TodayInterview } from "../../../../tracker/today-agenda.js";
+import type { TodayAgenda, TodayInterview } from "../../../../tracker/today-agenda.js";
 import { translateFormat } from "../i18n/locale";
 import { openReply } from "../reply/open-reply";
 import { staleCalendarFile } from "../tracker/calendar-export";
 import { interviewTimeLabel } from "../tracker/tracker-child-summary";
+import TodayLater from "./TodayLater.vue";
 import TodaySection from "./TodaySection.vue";
 import { clockLabel, dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
 const props = defineProps<{
-  items: TodayInterview[]; muted: ReadonlySet<string>; busy: ReadonlySet<string>; now: number;
+  items: TodayInterview[]; later?: TodayAgenda["later"] | undefined; muted: ReadonlySet<string>; busy: ReadonlySet<string>; now: number;
   /** No model is connected: there is nobody to prepare with. */
   byHand?: boolean;
 }>();
@@ -81,5 +82,9 @@ const clash = (item: TodayInterview, now: number) => item.clash &&
           <component :is="muted.has(item.interview.id) ? BellOff : Bell" :size="16" aria-hidden="true" /></button>
       </div>
     </li>
+    <template v-if="later" #more>
+      <TodayLater :later="later" :now="now" @open="(id, interview) => $emit('open', id, interview)" />
+    </template>
   </TodaySection>
+  <TodayLater v-else-if="later" :later="later" :now="now" @open="(id, interview) => $emit('open', id, interview)" />
 </template>

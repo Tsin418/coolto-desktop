@@ -1,4 +1,5 @@
-import type { ApplicationRecord } from "../../../shared/types.js";
+import type { ApplicationRecord, InterviewRound } from "../../../shared/types.js";
+import { calledOff } from "../../../../tracker/called-off.js";
 import { localeCode } from "../i18n/locale.js";
 
 export interface ApplicationCalendarDay {
@@ -25,6 +26,15 @@ export function calendarChildren<T extends { applicationId: string; status: stri
 ): T[] {
   const shown = new Set(applications.map((item) => item.id));
   return children.filter((item) => shown.has(item.applicationId) && item.status !== "canceled");
+}
+
+/** Without those a refusal has called off. */
+export function calendarInterviews(
+  applications: ApplicationRecord[], interviews: InterviewRound[], now: number,
+): InterviewRound[] {
+  const status = new Map(applications.map((item) => [item.id, item.status]));
+  return calendarChildren(applications, interviews)
+    .filter((item) => !calledOff(item, status.get(item.applicationId), now));
 }
 
 export function initialCalendarAnchor(

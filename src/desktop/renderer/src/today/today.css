@@ -55,6 +55,9 @@
   background: none; color: var(--text-soft); font-size: 12px; cursor: pointer; }
 .today-text-button:hover:not(:disabled) { background: var(--surface-strong); color: var(--text); }
 .today-more { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+/* The next interview after the seven days: one line. */
+.today-later { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-block: 10px 0; color: var(--muted); font-size: 12px; }
+.today-later button { min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
 
 .today-review { flex: 1 0 100%; display: grid; gap: 8px; }
 .today-review textarea { width: 100%; resize: vertical; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: 9px;

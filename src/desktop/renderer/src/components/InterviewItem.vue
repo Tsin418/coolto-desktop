@@ -20,6 +20,8 @@ import InterviewCalendarMenu from "./InterviewCalendarMenu.vue";
 const props = defineProps<{
   item: InterviewRound;
   busy?: boolean;
+  /** The employer said no: it neither takes the hour of others nor is reminded of. */
+  closed?: boolean;
   focused?: boolean;
   calendarSupported?: boolean;
   calendarBusyId?: string | undefined;
@@ -38,7 +40,7 @@ const silent = computed(() => reminder.muted.value.has(props.item.id));
 /** Often left as 已安排 after it took place; two interviews in the past no longer clash. */
 const over = computed(() => props.item.scheduledAt !== null
   && resolveInstant(props.item.scheduledAt, props.item.timezone) + (props.item.durationMinutes ?? 60) * 60_000 < trackerNow.value);
-const clashes = computed(() => upcoming.value && !over.value ? clashesOf(props.item) : []);
+const clashes = computed(() => upcoming.value && !over.value && !props.closed ? clashesOf(props.item) : []);
 const place = computed(() => [props.item.interviewer, props.item.locationOrLink].filter(Boolean).join(" · "));
 const copiedCode = ref<string>();
 const copied = computed(() => copiedCode.value !== undefined && copiedCode.value === access.value.code);
@@ -79,7 +81,7 @@ async function copyCode(): Promise<void> {
     <nav>
       <button v-if="outcomes && upcoming && !over && outcomes.early(item)" type="button" data-testid="interview-early-result" :aria-pressed="early"
         :aria-label="$t('提前记结果')" :title="$t('提前记结果')" @click="early = !early"><ClipboardCheck :size="14" aria-hidden="true" /></button>
-      <button v-if="upcoming && item.scheduledAt && !over" type="button" data-testid="interview-reminder"
+      <button v-if="upcoming && item.scheduledAt && !over && !closed" type="button" data-testid="interview-reminder"
         :disabled="busy || reminder.saving.value" :aria-pressed="!silent" :aria-label="$t('面试前提醒我')"
         :title="$t(silent ? '提醒已关，点一下打开' : '面试前 1 天和 1 小时提醒，点一下关掉')"
         @click="reminder.toggle(item.id)"><component :is="silent ? BellOff : Bell" :size="14" aria-hidden="true" /></button>

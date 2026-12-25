@@ -114,15 +114,16 @@
   flex: 1;
   padding: 0 20px 20px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(205px, 1fr));
+  /* All five in sight in a window 1280 wide, beside the sidebar. */
+  grid-template-columns: repeat(5, minmax(176px, 1fr));
   /* Room for a card and its open menu; at 200 % the board scrolls instead. */
   grid-template-rows: minmax(410px, 1fr);
-  gap: 12px;
+  gap: 10px;
   overflow: auto;
 }
 
 .tracker-column {
-  min-width: 205px;
+  min-width: 176px;
   min-height: 0;
   padding: 10px;
   border-radius: 12px;

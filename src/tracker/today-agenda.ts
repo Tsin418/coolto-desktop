@@ -54,6 +54,8 @@ export type TodayDeadline = { at: number } &
 
 export interface TodayAgenda {
   interviews: TodayInterview[];
+  /** The first one after those days. */
+  later?: Pick<TodayInterview, "application" | "interview" | "start">;
   results: TodayResult[];
   reminders: TodayReminder[];
   followUps: TodayFollowUp[];
@@ -83,9 +85,13 @@ export function todayAgenda(input: {
   // One waiting to be called off is listed there; only one of today also stays in the list, to be joined.
   const listedToWrapUp = new Set(wrapUp?.interviews.filter((item) => item.start >= endOfDay(now))
     .map((item) => item.interview.id));
+  const ahead = upcoming(byId, detail, now).filter((item) => !listedToWrapUp.has(item.interview.id));
+  const week = endOfDay(now, DAYS_AHEAD);
+  const later = ahead.find((item) => item.start >= week);
   return {
     ...(wrapUp ? { wrapUp } : {}),
-    interviews: upcoming(byId, detail, now).filter((item) => !listedToWrapUp.has(item.interview.id)),
+    ...(later ? { later } : {}),
+    interviews: ahead.filter((item) => item.start < week),
     results: detail.interviews.flatMap((interview) => {
       const application = byId.get(interview.applicationId);
       if (!application || !needsResult(interview, detail.interviews, application.status, now)) return [];
@@ -117,7 +123,7 @@ function upcoming(
     return application && application.status !== "rejected" && interview.status === "scheduled" && end > now
       ? [{ application, interview, start, end }] : [];
   }).sort((left, right) => left.start - right.start);
-  return open.filter((item) => item.start < endOfDay(now, DAYS_AHEAD)).map((item) => {
+  return open.map((item) => {
     const [found] = interviewClashes(item.interview, open.map((other) => other.interview));
     const clash = found && open.find((other) => other.interview.id === found.interview.id);
     return {

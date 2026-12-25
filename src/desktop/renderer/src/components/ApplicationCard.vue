@@ -3,6 +3,7 @@ import { Banknote, Bell, CalendarClock, FileText, Link2, Square, SquareCheck } f
 import { computed } from "vue";
 
 import type { ApplicationRecord, ApplicationStatus, InterviewRound, Reminder } from "@desktop/types";
+import { calledOff } from "../../../../tracker/called-off";
 import { STATUS_LABELS, syncProblem } from "../tracker/application-labels";
 import { APPLICATION_DRAG_TYPE, applicationStage } from "../tracker/application-board";
 import { OFFER_DECISION_LABELS, replyByLabel, salaryLabel, totalLabel } from "../tracker/offer-labels";
@@ -38,7 +39,8 @@ const offerFacts = computed(() => {
   const open = offer.decision === "pending";
   return [salaryLabel(offer) || totalLabel(offer), open ? replyByLabel(offer, trackerNow.value) : OFFER_DECISION_LABELS[offer.decision]].filter(Boolean);
 });
-const nextInterview = computed(() => upcomingInterview(props.interviews, trackerNow.value));
+const nextInterview = computed(() => upcomingInterview(
+  props.interviews.filter((item) => !calledOff(item, props.application.status, trackerNow.value)), trackerNow.value));
 const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
 const outcomes = useInterviewOutcomes();
 /** A round that is over and waits for its result. */
