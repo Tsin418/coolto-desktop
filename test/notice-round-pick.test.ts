@@ -102,6 +102,13 @@ test("a change or a cancellation that could mean two rounds lists them", async (
   assert.deepEqual((await interviews.list(application.id)).filter((item) => item.status === "canceled").map((item) => item.id), [two.id]);
 });
 
+test("a mail older than the last change of the interview is marked as possibly out of date", async () => {
+  const { notices } = await saved();
+  const before = new Date(NOW - 86_400_000 * 30).toISOString();
+  assert.equal(seen(await notices.check({ text: SECOND }, before)).pick!.older, true);
+  assert.equal(seen(await notices.check({ text: SECOND })).pick!.older, undefined);
+});
+
 test("an amount in a mail that came before the last change is not applied a second time", async () => {
   const { notices, round } = await saved();
   const view = seen(await notices.check({ text: "【星河科技】您的面试推迟一小时。" }, new Date(NOW - 86_400_000 * 30).toISOString()));

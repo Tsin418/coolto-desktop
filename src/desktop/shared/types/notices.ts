@@ -59,6 +59,8 @@ export interface NoticeRoundOption {
 export interface NoticeRoundPick {
   why: "same_round" | "unsure" | "old_time";
   canceled: boolean;
+  /** Of a mail found in a mailbox: it arrived before the last change of one of these interviews. */
+  older?: boolean;
   options: NoticeRoundOption[];
 }
 

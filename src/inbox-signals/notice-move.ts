@@ -46,7 +46,9 @@ export function readNoticeMove(
   // "from 2pm to 4:30pm" is a move, not a range; the mark keeps every position.
   const source = text.slice(0, input.end)
     .replace(/(\b(?:moved|rescheduled|changed|postponed|pushed back|brought forward|shifted)\b[^\n]{0,60}?) to\b/giu, "$1;to");
-  const all = mentions(source, input);
+  // "请于12月26日18:00前回复" is no time of the interview.
+  const due = input.times.filter((item) => item.deadline);
+  const all = mentions(source, input).filter((item) => !due.some((time) => time.index < item.end && time.end > item.head));
   const shift = noticeShift(source);
   const sides = { old: [] as Mention[], new: [] as Mention[], other: [] as Mention[] };
   all.forEach((item, index) => {

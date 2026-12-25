@@ -54,6 +54,9 @@ export const SAMPLES: readonly Sample[] = [
   { text: "发件人：星河科技招聘 <hr@xinghe.example>\n主题：面试时间调整\n时间：2026年12月23日 18:20\n\n原面试时间：12月28日14:00\n新面试时间：12月29日16:30\n\n星河科技\n2026年12月23日", from: "2026-12-28 14:00", to: "2026-12-29T16:30" },
   { text: "【星河科技】原定12月31日16:00的面试改到1月4日上午10点。", from: "2026-12-31 16:00", to: "2027-01-04T10:00" },
   { text: "Your interview has been moved from December 28 at 9:00 AM to December 29 at 9:00 AM (London time).", from: "2026-12-28 09:00", to: "2026-12-29T09:00" },
+  { text: "【星河科技】原定于12月28日14:00的面试改为12月29日16:30，请于12月26日18:00前回复确认。", from: "2026-12-28 14:00", to: "2026-12-29T16:30" },
+  { text: "Your interview originally scheduled for Dec 28 2pm has been moved to Dec 29 4:30pm. Please confirm by Dec 26 at 6pm. Northwind", from: "2026-12-28 14:00", to: "2026-12-29T16:30" },
+  { text: "【星河科技】原定12月28日14:00-15:00的面试改到12月29日16:30-17:30。", from: "2026-12-28 14:00", to: "2026-12-29T16:30" },
   // Not certain: nothing is saved from these.
   { text: "【星河科技】原定于12月28日14:00的面试需要改期，新时间另行通知。", to: null },
   { text: "【星河科技】您12月28日14:00的面试要推迟了，具体时间稍后再约。", to: null },

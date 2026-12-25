@@ -69,7 +69,7 @@ export class NoticeCheckService {
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
       const { input, plan, rounds } = await this.#inputFor(reading, target, service.references, round, receivedAt);
-      const pick = plan.pick ? { pick: roundChoices(plan.pick, rounds, reading, this.source.deviceZone, application?.companyName ?? "") } : {};
+      const pick = plan.pick ? { pick: roundChoices(plan.pick, rounds, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...base, ...pick, update: null, problem: plan.problem ?? null };
       const terms = reading.update.change === "offer"

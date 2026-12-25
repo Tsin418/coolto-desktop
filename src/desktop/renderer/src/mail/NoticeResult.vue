@@ -66,7 +66,7 @@ const options = computed(() => props.view.recognized ? [
     <NoticeRoundPick v-if="view.pick" :pick="view.pick" :value="round" :disabled="disabled" @pick="$emit('pick', $event)" />
     <dl v-if="view.update" class="approval-summary">
       <template v-for="field in view.update.facts" :key="field.label">
-        <dt>{{ $t(field.label) }}</dt>
+        <dt>{{ $t(field.label === '时间' ? '面试时间' : field.label) }}</dt>
         <dd v-if="moved(field)">{{ $t('原来') }} <s>{{ noticeTime(moved(field)![0]) }}</s> → {{ $t('改为') }}
           <strong>{{ noticeTime(moved(field)![1]) }}</strong></dd>
         <dd v-else>{{ approvalFieldValue(field) }}</dd>

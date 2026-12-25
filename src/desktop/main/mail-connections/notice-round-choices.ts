@@ -8,6 +8,7 @@ import { NEW_ROUND, talkNumber, type RoundPick } from "./notice-round.js";
 /** What the dialog shows of each interview: how it was saved, and what choosing it makes of it. */
 export function roundChoices(
   pick: RoundPick, rounds: readonly InterviewRound[], reading: NoticeReading, deviceZone: string, companyName: string,
+  receivedAt?: string,
 ): NoticeRoundPick {
   const update = reading.update!;
   const canceled = update.change === "interview_canceled";
@@ -25,7 +26,9 @@ export function roundChoices(
       to: typeof timed === "string" ? null : written(timed.interview.startsAt),
     };
   };
-  const added: NoticeRoundOption[] = pick.allowNew
-    ? [{ value: NEW_ROUND, round: null, companyName, from: null, to: written(interview.startsAt) }] : [];
-  return { why: pick.why, canceled, options: [...pick.rounds.map(option), ...added] };
+  // "Put off by an hour" tells no time for an interview that is not recorded.
+  const to = written(interview.startsAt);
+  const added: NoticeRoundOption[] = pick.allowNew && to ? [{ value: NEW_ROUND, round: null, companyName, from: null, to }] : [];
+  const older = receivedAt !== undefined && pick.rounds.some((round) => Date.parse(round.updatedAt) > Date.parse(receivedAt));
+  return { why: pick.why, canceled, ...older ? { older } : {}, options: [...pick.rounds.map(option), ...added] };
 }

@@ -11,12 +11,13 @@ export const rescheduleMessages: Record<string, string> = {
   "认不出说的是哪一场面试，请选一下。": "The message does not say which interview it means. Choose one.",
   "通知写的原来时间和记录的对不上。请对照原文选一下是哪一场。":
     "The old time in the message does not match what you saved. Compare and choose the interview.",
+  "这封邮件到达之后，记录的面试改过。它可能已经过时，请对照一下再选。":
+    "The saved interview was changed after this mail arrived, so the mail may be out of date. Compare before you choose.",
   "另外一场面试": "Another interview",
   "取消这一场": "Cancel this one",
   "这一场改了时间": "This one has moved",
   "第 {round} 轮": "Round {round}",
-  "原来记的保持不变": "What you saved stays",
-  "再加一场": "also add",
+  "原来记的保持不变，再加一场": "What you saved stays. Also add",
   "原来": "Was",
   "改为": "now",
   "原来没有记时间": "No time was saved",

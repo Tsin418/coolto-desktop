@@ -21,6 +21,7 @@ function title(option: NoticeRoundOption, canceled: boolean): string {
 <template>
   <fieldset class="notice-pick" :disabled="disabled">
     <legend>{{ $t(ASKS[pick.why]) }}</legend>
+    <p v-if="pick.older">{{ $t('这封邮件到达之后，记录的面试改过。它可能已经过时，请对照一下再选。') }}</p>
     <label v-for="option in pick.options" :key="option.value" :class="{ chosen: option.value === value }">
       <input type="radio" name="notice-round" :value="option.value" :checked="option.value === value"
         data-testid="notice-round" @change="$emit('pick', option.value)">
@@ -28,12 +29,12 @@ function title(option: NoticeRoundOption, canceled: boolean): string {
         <strong>{{ $t(title(option, pick.canceled)) }}</strong>
         <span v-if="option.value !== 'new'">{{ option.companyName }} ·
           {{ option.round ? $tf('第 {round} 轮', { round: option.round }) : $t('笔试/测评') }}</span>
-        <span v-if="option.value === 'new'">
-          {{ $t('原来记的保持不变') }}<template v-if="option.to">，{{ $t('再加一场') }} <b>{{ noticeTime(option.to) }}</b></template></span>
+        <span v-if="option.value === 'new'">{{ $t('原来记的保持不变，再加一场') }} <b>{{ noticeTime(option.to!) }}</b></span>
         <span v-else-if="option.from">{{ $t('原来') }}
           <s v-if="option.to || pick.canceled">{{ noticeTime(option.from) }}</s><template v-else>{{ noticeTime(option.from) }}</template>
           <template v-if="option.to"> → {{ $t('改为') }} <b>{{ noticeTime(option.to) }}</b></template></span>
-        <span v-else>{{ $t('原来没有记时间') }}<template v-if="option.to">，{{ $t('改为') }} <b>{{ noticeTime(option.to) }}</b></template></span>
+        <span v-else>{{ $t('原来没有记时间') }}
+          <template v-if="option.to"> → {{ $t('改为') }} <b>{{ noticeTime(option.to) }}</b></template></span>
       </span>
     </label>
   </fieldset>
@@ -42,6 +43,7 @@ function title(option: NoticeRoundOption, canceled: boolean): string {
 <style scoped>
 .notice-pick { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .notice-pick legend { margin-bottom: 8px; padding: 0; color: var(--text); font-weight: 600; font-size: .8125rem; }
+.notice-pick p { margin: 0; color: var(--warning); font-size: .8125rem; }
 .notice-result .notice-pick label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
   border-radius: 10px; background: var(--surface); cursor: pointer; }
 .notice-result .notice-pick label.chosen { background: var(--surface-hover, var(--surface)); }
