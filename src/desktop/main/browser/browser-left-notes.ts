@@ -20,6 +20,10 @@ export class LeftAnswerError extends Error {
   public constructor(public readonly why: string, message = why, /** The user has been asked for it. */ public readonly told = false) { super(message); }
 }
 
+/** The user has chosen meanwhile, and that stays, also where the assistant could have chosen it itself. */
+export const answeredByUser = (): LeftAnswerError =>
+  new LeftAnswerError("", "already_answered：这一项用户已经自己选好了，没有改动。不要再改它，接着做别的", true);
+
 /** Why a question was not answered, and how the work goes on. `text`: what is asked. */
 export function leftAnswerNote({ text, place, marked, why }: LeftForUser & { why: string }): string {
   const next = marked ? "网页上已经把这一项标了出来；用户选好以后，APP 会自动让你从现在的进度接着做，不用重新开始。"

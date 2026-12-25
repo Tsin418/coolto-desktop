@@ -107,6 +107,34 @@ test("once the user has answered, the question is on the list no more", async ()
   assert.deepEqual(h.listed, []);
 });
 
+test("a button the assistant knows is not asked of the user as a question, only pressed by the right means", async () => {
+  const h = fillWindow({ page: [name, el("button", { type: "button", "data-fill-id": "add" }, "添加教育经历")] });
+  await h.start();
+  await assert.rejects(h.operator.setChecked("add", true), /not_an_answer.*browser_click_element/u);
+  h.chat.ended(false);
+  await delay(20);
+  assert.notEqual(h.forms.view()?.notice, "press_by_hand");
+});
+
+test("what the user has answered is neither changed nor asked again, whichever option the assistant tries next", async () => {
+  const h = await filled([radios("谁可以看到我的简历", "所有企业可见", "仅自己可见")], [{ fillId: "r0", checked: true }]);
+  h.chat.ended(false);
+  await delay(20);
+  h.at("r1").checked = true;
+  h.pressOn(h.at("r1"));
+  await delay(SETTLED_MS);
+  h.chat.take(h.handed[1]!.ticket, new AbortController().signal);
+  for (const again of ["r0", "r1"]) {
+    await assert.rejects(h.operator.setChecked(again, true), /^Error: already_answered/u);
+    await assert.rejects(h.operator.clickElement(again), /^Error: already_answered/u);
+  }
+  assert.deepEqual([h.at("r0").checked, h.at("r1").checked], [false, true]);
+  assert.notEqual(h.forms.view()?.notice, "press_by_hand");
+  h.operator.enterReview([]);
+  await delay(20);
+  assert.deepEqual(h.listed, []);
+});
+
 test("an answer that the page itself changes is not the user's", async () => {
   const h = fillWindow({ page: [el("select", { "data-fill-id": "s", "aria-label": "是否公开简历" }, el("option", { value: "a" }, "公开"))] });
   await h.start();

@@ -25,8 +25,8 @@ export interface LeftButton {
   fillId: string; text: string; place?: ButtonPlace | undefined;
   /** Not a button but a question: done once the user has chosen an answer, whichever it is. `text` is what is asked. */
   answers?: boolean;
-  /** The user has dealt with the question. */
-  answered?(): void;
+  /** The user has dealt with the question. `options`: the ids of all its options. */
+  answered?(options?: readonly string[]): void;
 }
 export interface WriteAccessLifecycle {
   onGranted(): void;

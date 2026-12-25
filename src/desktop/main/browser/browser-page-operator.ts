@@ -56,7 +56,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly filePicker: FilePicker,
   ) {
     this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, {
-      onNextLeft: () => lifecycle.onNextLeft?.(), questionOf: (fillId) => this.#names.questionOf(fillId),
+      onNextLeft: () => lifecycle.onNextLeft?.(), questionOf: (fillId) => this.#names.questionOf(fillId), isAnswered: (ctx, fillId) => this.#missed.isAnswered(ctx.tabId, fillId),
       onLeftToUser: (ctx, button) => lifecycle.onLeftToUser?.(ctx, button.answers ? this.#missed.left(ctx.tabId, button) : button) ?? false,
     });
     this.#writes = new BrowserPageWrites({

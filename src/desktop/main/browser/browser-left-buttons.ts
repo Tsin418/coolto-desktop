@@ -28,6 +28,8 @@ interface LeftOnPage {
   missed: Map<string, number>;
   /** The buttons that the user was seen to press. */
   pressed: Set<string>;
+  /** The options of the questions that wait. */
+  options: Map<string, readonly string[]>;
   /** Nothing is asked of the page any more. */
   over: AbortController;
   release(): void;
@@ -53,7 +55,7 @@ export class BrowserLeftButtons {
     let page = this.#tabs.get(tabId);
     if (page && page.contents !== contents) { this.drop(tabId); page = undefined; }
     if (!page) {
-      page = { contents, buttons: [], last: "", touched: false, missed: new Map(), pressed: new Set(), over: new AbortController(), release: () => undefined };
+      page = { contents, buttons: [], last: "", touched: false, missed: new Map(), pressed: new Set(), options: new Map(), over: new AbortController(), release: () => undefined };
       this.#tabs.set(tabId, page);
       this.#listen(tabId, page);
       void this.#hearPresses(tabId, page);
@@ -92,7 +94,8 @@ export class BrowserLeftButtons {
 
   /** The user says that everything left here is dealt with. */
   public dealtWith(tabId: string): string {
-    for (const button of this.#tabs.get(tabId)?.buttons ?? []) button.answered?.();
+    const page = this.#tabs.get(tabId);
+    for (const button of page?.buttons ?? []) button.answered?.(page?.options.get(button.fillId));
     return this.drop(tabId);
   }
 
@@ -117,6 +120,7 @@ export class BrowserLeftButtons {
     for (const button of [...page.buttons]) {
       const mark = marks.find(({ id }) => id === button.fillId);
       if (!mark) continue;
+      if (mark.options) page.options.set(button.fillId, mark.options);
       // Only the page knows which button it was, and only the window whether the user pressed anything.
       if (mark.at && this.lead.pressed(tabId, mark.at)) page.pressed.add(button.fillId);
       const missed = mark.found ? 0 : (page.missed.get(button.fillId) ?? 0) + 1;
@@ -125,7 +129,7 @@ export class BrowserLeftButtons {
       const isUsed = page.pressed.has(button.fillId) || button.answers === true && page.touched;
       const isDone = isUsed && (mark.pressed || !mark.found && !button.answers);
       if (!isDone && missed < LOOKS_UNTIL_GONE) continue;
-      if (isDone) button.answered?.();
+      if (isDone) button.answered?.(mark.options);
       // The user may also have closed the window it stood in.
       pressed ||= isDone || page.touched;
       page.buttons = page.buttons.filter((other) => other !== button);

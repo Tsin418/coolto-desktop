@@ -2,7 +2,7 @@ import type { FieldWriteOutcome } from "../../../browser/types.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
 import { fillPageField, selectPageOption, setPageChecked, type WriteFieldMeta } from "./browser-content-writer.js";
 import type { BrowserFieldNames } from "./browser-field-state.js";
-import { LeftAnswerError } from "./browser-left-notes.js";
+import { answeredByUser, LeftAnswerError } from "./browser-left-notes.js";
 import type { ListPickerHost } from "./browser-list-picker.js";
 import { readExactFieldValue } from "./browser-live-values.js";
 import type { BrowserMissedFields } from "./browser-missed-fields.js";
@@ -51,7 +51,7 @@ export class BrowserPageWrites {
 
   public async check(fillId: string, checked: boolean): Promise<FieldWriteOutcome> {
     const look = async () => {
-      const { ctx } = await this.deps.requireField(fillId);
+      const { ctx } = await this.#field(fillId);
       // Any element can call itself a checkbox; this one is pressed like a button.
       return { ctx, seen: await this.deps.clicks.assertAllowed(ctx, fillId, checked ? "tick" : "untick") };
     };
@@ -63,7 +63,7 @@ export class BrowserPageWrites {
   async #answer(
     fillId: string, write: (ctx: ActiveTabContext, label: string | undefined) => Promise<WriteFieldMeta>, text?: string,
   ): Promise<FieldWriteOutcome> {
-    const look = () => this.deps.requireField(fillId);
+    const look = () => this.#field(fillId);
     const first = await look();
     const valueBefore = await readExactFieldValue(first.ctx.webContents, fillId);
     if (text !== undefined) this.#assertNotTheirs(fillId, first, valueBefore ?? "", text);
@@ -74,6 +74,13 @@ export class BrowserPageWrites {
         throw await this.deps.clicks.leaveField(ctx, fillId, label ?? "", error.why);
       }
     }));
+  }
+
+  /** What the user has chosen after being asked stays, whoever could have chosen it. */
+  async #field(fillId: string): ReturnType<typeof this.deps.requireField> {
+    const field = await this.deps.requireField(fillId);
+    if (this.deps.missed.isAnswered(field.ctx.tabId, fillId)) throw answeredByUser();
+    return field;
   }
 
   /** "Fill in this form" is about what is still missing: what the user, or the site, put there stays. */

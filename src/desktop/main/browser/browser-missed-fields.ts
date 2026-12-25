@@ -15,6 +15,8 @@ interface Missed {
 /** Fields that were not filled in: the write failed, the answer is the user's, or there was one already. */
 export class BrowserMissedFields {
   #missed: Missed[] = [];
+  /** Questions that the user has answered, by all their options. They stay so for as long as their page is there. */
+  readonly #answered = new Set<string>();
 
   public async watch<T>(
     target: { tabId: string; webContents: WebContents }, fillId: string, write: () => Promise<T>,
@@ -35,10 +37,13 @@ export class BrowserMissedFields {
   public left(tabId: string, question: LeftButton): LeftButton {
     const { fillId, text } = question;
     this.#note({ tabId, fillId, label: text, reason: "decide" });
-    return { ...question, answered: () => {
+    return { ...question, answered: (options = []) => {
+      for (const id of [fillId, ...options]) this.#answered.add(`${tabId} ${id}`);
       this.#missed = this.#missed.filter((item) => item.tabId !== tabId || item.reason !== "decide" || item.fillId !== fillId && item.label !== text);
     } };
   }
+
+  public isAnswered(tabId: string, fillId: string): boolean { return this.#answered.has(`${tabId} ${fillId}`); }
 
   /** The field holds something that is not the assistant's, and stays as it is. */
   public kept(tabId: string, fillId: string, label: string, held: string): void {

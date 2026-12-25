@@ -11,7 +11,7 @@ import { performPageClick, readClickTargetHint } from "./browser-press-writer.js
 import { sendGuardOf } from "./browser-send-guard.js";
 import { actOnWhatWasSeen } from "./browser-write-result.js";
 import type { BrowserFillLog } from "./browser-fill-log.js";
-import { heldNote, LeftAnswerError, leftAnswerNote, leftNote, refusesOnlyItsType, type LeftForUser } from "./browser-left-notes.js";
+import { answeredByUser, heldNote, LeftAnswerError, leftAnswerNote, leftNote, refusesOnlyItsType, type LeftForUser } from "./browser-left-notes.js";
 import { whereItLeads } from "./browser-next-step.js";
 import { plainWords, readableHint, shownBy } from "./browser-click-words.js";
 import { hidesFromOthers } from "./browser-commit-words.js";
@@ -51,7 +51,11 @@ export class BrowserPageClick {
     private readonly tabs: ActiveTabResolver,
     private readonly choices: BrowserChoiceWatcher,
     private readonly fillLog: BrowserFillLog,
-    private readonly lifecycle: Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser"> & { questionOf?(fillId: string): string } = {},
+    private readonly lifecycle: Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser"> & {
+      questionOf?(fillId: string): string;
+      /** The user has answered this question already. */
+      isAnswered?(ctx: ActiveTabContext, fillId: string): boolean;
+    } = {},
   ) {}
 
   /**
@@ -92,6 +96,7 @@ export class BrowserPageClick {
   }
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
+    if (this.lifecycle.isAnswered?.(ctx, fillId)) throw answeredByUser();
     const hint = await this.#hintOf(ctx, fillId);
     const entry = this.fillLog.list(ctx.tabId).length === 0 ? applicationEntryUrl(hint, ctx.origin, () => ctx.webContents.getURL()) : null;
     if (entry && this.tabs.navigate) {
@@ -174,6 +179,7 @@ export class BrowserPageClick {
   }
 
   #leftAnswer(ctx: ActiveTabContext, { text, ...field }: LeftButton, why: string): Error {
+    if (this.lifecycle.isAnswered?.(ctx, field.fillId)) return answeredByUser();
     const question = { ...field, text: text.replace(/\s+/gu, " ").trim().slice(0, 60), answers: true };
     const marked = this.lifecycle.onLeftToUser?.(ctx, question) ?? false;
     return new LeftAnswerError(why, leftAnswerNote({ ...question, marked, why }), true);

@@ -8,7 +8,7 @@ const PRESS_KEY = "__coolto_left_press";
 /** `answers`: a question, which is done once its answer is chosen, whichever it is. */
 export interface MarkedButton { id: string; text: string; answers?: boolean }
 /** What became of a button since it was marked. `at`: when the user began to press it last. `pressed`: and let go, or chose an answer. */
-export interface MarkState { id: string; found: boolean; at: number; pressed: boolean }
+export interface MarkState { id: string; found: boolean; at: number; pressed: boolean; /** The ids of all options of a question. */ options?: string[] }
 /** The `count`th press on a marked button. */
 export interface MarkPress { id: string; at: number; count: number }
 
@@ -49,6 +49,7 @@ export function buildMarkScript(buttons: readonly MarkedButton[]): string {
       el.setAttribute('data-fill-id', id);
       const asks = answers ? question.of(el) : { frame: el, touch: [el], chosenBy: [el] };
       mark.shown = asks.frame;
+      mark.options = answers ? asks.chosenBy : [];
       if (answers && mark.first === undefined) mark.first = question.now(el);
       const look = { outline: '3px solid #356fca', outlineOffset: '2px' };
       mark.frame = asks.frame.animate ? asks.frame.animate([look, look], { duration: 86400000 }) : null;
@@ -71,7 +72,7 @@ export function buildMarkScript(buttons: readonly MarkedButton[]): string {
       if (now !== mark.first && now === mark.now && !question.isOpen(el)) mark.pressed = true;
       mark.now = now;
     }
-    return { id, found: !!el && (isShown(el) || isShown(mark.shown)), at: mark.at, pressed: mark.pressed };
+    return { id, found: !!el && (isShown(el) || isShown(mark.shown)), at: mark.at, pressed: mark.pressed, options: (mark.options || []).map((option) => option.getAttribute('data-fill-id')).filter(Boolean) };
   });
 })()`;
 }

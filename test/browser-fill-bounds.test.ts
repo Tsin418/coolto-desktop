@@ -304,7 +304,7 @@ test("what the user or the site put into a field is not replaced; what this fill
     const writes = new BrowserPageWrites({
       clicks: {}, names: { written() {} }, oneFill: () => !over.card, requireGranted: () => ctx, onWritten: () => undefined,
       requireField: async () => ({ ctx, label: "姓名" }), fillLog: { has: () => over.own === true, record: () => undefined },
-      missed: { kept: (...what: string[]) => { kept.push(...what); }, watch: async () => { wrote = true; return { elementType: "input", label: "姓名", valueBefore: "", valueAfter: text }; } },
+      missed: { isAnswered: () => false, kept: (...what: string[]) => { kept.push(...what); }, watch: async () => { wrote = true; return { elementType: "input", label: "姓名", valueBefore: "", valueAfter: text }; } },
     } as never);
     const error = await writes.fill("name", text).then(() => "", (cause: Error) => cause.message);
     return wrote ? "written" : error;
