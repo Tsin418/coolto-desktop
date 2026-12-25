@@ -5,7 +5,7 @@ import type { DesktopApi } from "@desktop/types";
 import { missingDetails } from "../../../../reply/reply-context.js";
 import { freeSlots } from "../../../../reply/reply-slots.js";
 import { personName, replySubject } from "../../../../reply/reply-source.js";
-import { salaryText } from "../../../../reply/reply-terms.js";
+import { offeredText, salaryText } from "../../../../reply/reply-terms.js";
 import type { AskItem, ReplyKind, ReplyLang, ReplyLength, ReplyTime } from "../../../../reply/reply-types.js";
 import { writeReply } from "../../../../reply/write-reply.js";
 import { ipcErrorText } from "../app/ipc-error-text";
@@ -21,6 +21,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
   const slots = shallowRef<ReplyTime[]>([]);
   const asked = shallowRef<AskItem[]>([]);
   const extendTo = ref("");
+  const wanted = ref("");
   const terms = reactive({ salary: true, start: true });
   const to = ref("");
   const subjects = reactive<Record<string, string>>({});
@@ -75,7 +76,8 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
       },
       appliedAt: application.appliedAt ? Date.parse(application.appliedAt) : undefined,
       slots: slots.value, zone: zone.value, missing: asked.value,
-      salary: terms.salary ? salaryText(offer, lang.value) : "",
+      salary: terms.salary ? (kind.value === "negotiate" ? offeredText : salaryText)(offer, lang.value) : "",
+      wanted: wanted.value,
       startDate: terms.start ? offer?.startDate ?? "" : "",
       replyBy: offer?.replyBy ?? "", extendTo: extendTo.value,
     });
@@ -100,7 +102,7 @@ export function useReply(api: DesktopApi, request: ReplyRequest) {
   const edited = computed(() => Object.keys(bodies).length > 0 || Object.keys(subjects).length > 0);
 
   return {
-    data, error, kind, lang, length, slots, asked, extendTo, terms, to, interview, zone, deviceZone, body, subject,
+    data, error, kind, lang, length, slots, asked, extendTo, wanted, terms, to, interview, zone, deviceZone, body, subject,
     outdated, edited, rewrite, load,
   };
 }
