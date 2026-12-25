@@ -41,6 +41,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   });
   const split = computed(() => enabled && !whole.value && !parts.value.length ? splitPostings(form.value.rawText) : []);
   /** The box is full, so the last job of the text ends anywhere: it is left out, and named to be pasted again. */
+  const dropped = ref<string>();
   const cutOff = computed(() => form.value.rawText.length >= LONGEST_TEXT && split.value.length > 2 ? split.value.at(-1)!.title : undefined);
   const found = computed<ListedPart[]>(() => split.value.length ? (cutOff.value === undefined ? split.value : split.value.slice(0, -1)) : parts.value);
   /** The open job is listed, and saved with the others, as the form shows it. */
@@ -50,16 +51,19 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (asking.value && pages.opening.value.has(asking.value)) return translate(OPENING_IN_BACKGROUND);
     if (notice.value || links.value.length || !found.value.length) return notice.value;
     const title = chosen.value === undefined ? undefined : found.value[chosen.value]?.title;
+    // Still true with one of the jobs open.
+    const unread = cutOff.value ?? dropped.value;
+    const cut = unread === undefined ? "" : ` ${translateFormat("这段文字太长，从最后一个“{title}”起没有读全：存下这些后，从它开始再贴一次。", { title: unread })}`;
     if (title === undefined) {
       const said = translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
       // What stands beyond the limit is not listed, and the user has to know.
-      if (cutOff.value !== undefined) return `${said} ${translateFormat("这段文字太长，从最后一个“{title}”起没有读全：存下这些后，从它开始再贴一次。", { title: cutOff.value })}`;
+      if (cut) return said + cut;
       return found.value.length < MAX_POSTINGS ? said
         : `${said} ${translateFormat("一次最多认 {max} 个；如果不止这些，存下后把剩下的再贴一次。", { max: MAX_POSTINGS })}`;
     }
-    return found.value.length > 1
+    return (found.value.length > 1
       ? translateFormat("这段文字里还有 {count} 个岗位，正在填写“{title}”。保存后会接着填写其他岗位。", { count: found.value.length, title })
-      : translateFormat("接着填写最后一个岗位“{title}”。", { title });
+      : translateFormat("接着填写最后一个岗位“{title}”。", { title })) + cut;
   });
 
   function fill(next: JdFormModel): void {
@@ -113,6 +117,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     const url = links.value[index]?.url;
     if (url) { await read(url); return; }
     if (!found.value[index]) return;
+    dropped.value = cutOff.value ?? dropped.value;
     parts.value = listed.value;
     const part = parts.value[index]!;
     chosen.value = index;
@@ -153,7 +158,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     for (const field of filled) typed.delete(field);
     filled.clear();
     readFrom = undefined;
-    notice.value = failedLink.value = chosen.value = undefined;
+    notice.value = failedLink.value = chosen.value = dropped.value = undefined;
     links.value = [];
     parts.value = [];
     leftOut.value = new Set();

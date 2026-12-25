@@ -50,3 +50,21 @@ test("one link says what is going on, and cancel or closing the dialog stops the
   scope.stop();
   assert.equal(stops, before + 1);
 });
+
+test("a full box drops the job that was cut off, and says where to paste again", async () => {
+  const names = ["产品经理", "后端开发工程师", "数据分析师", "测试工程师"];
+  const job = (n: number) => `${names[n % 4]}\n公司：第${n}号科技\n岗位职责：\n${"- 负责产品规划和落地，跟进研发与测试\n".repeat(40)}任职要求：\n- 三年以上产品经验\n`;
+  const text = Array.from({ length: 80 }, (_, index) => job(index + 1)).join("\n").slice(0, 50_000);
+  const read = (rawText: string) => effectScope().run(() => useJdSource(ref({ ...emptyJdForm(), rawText }), new Set(), true))!;
+  const full = read(text);
+  const last = Number(/第(\d+)号(?!.*号科技)/su.exec(text)![1]);
+  assert.equal(full.choices.value.length, last - 1);
+  const again = new RegExp(`“${names[last % 4]}”起没有读全`, "u");
+  assert.match(full.notice.value!, again);
+  await full.choose(0);
+  assert.match(full.notice.value!, again, "also with one of them open");
+  full.forget();
+  assert.doesNotMatch(full.notice.value ?? "", /没有读全/u);
+  const short = read(text.slice(0, 20_000));
+  assert.doesNotMatch(short.notice.value!, /没有读全/u);
+});
