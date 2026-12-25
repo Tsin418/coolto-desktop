@@ -1,6 +1,7 @@
 import { meetingAccess } from "../../../../tracker/meeting-link.js";
 import { taskName } from "../../../../tracker/deadlines.js";
 import { endOfDay, type TodayAgenda, type TodayDeadline, type TodayInterview } from "../../../../tracker/today-agenda.js";
+import { arrivedTogether } from "../../../../tracker/today-follow-up.js";
 import { translate, translateFormat } from "../i18n/locale";
 import { dayLabel, jobName, roundLabel, timeLabel, untilLabel } from "./today-text";
 
@@ -11,7 +12,7 @@ export type TodaySectionId = "results" | "held" | "reminders" | "followUps" | "w
 export type TodayStepAction =
   | { kind: "join"; url: string }
   | { kind: "open"; applicationId: string; interviewId: string }
-  | { kind: "prepare"; applicationId: string; interviewId: string }
+  | { kind: "prepare" | "reschedule"; applicationId: string; interviewId: string }
   | { kind: "section"; section: TodaySectionId }
   | { kind: "apply"; jdId: string }
   | { kind: "connect" | "resume" | "jobs" };
@@ -46,10 +47,29 @@ export function nextStep(agenda: TodayAgenda, setup: TodaySetup, heldCount: numb
   if (!setup.aiReady && !byHand) return step("先连接你的 AI 模型", "填好自己的 API，就能找岗位、改简历、写沟通消息。", "连接模型", { kind: "connect" });
   if (!setup.hasResume && !byHand) return step("放进你的简历", "有了简历，才能挑岗位和投递。", "导入简历", { kind: "resume" });
   // Then what cannot be caught up on after today or tomorrow; old results and reminders can wait a day.
-  return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? closingSoon(agenda, now, byHand) ??
+  // Two interviews at one time are moved by writing to one employer, and the sooner the better.
+  return (heldCount ? waitingForUser(agenda, heldCount) : undefined) ?? overlapping(agenda, endOfDay(now, 1), now) ??
+    closingSoon(agenda, now, byHand) ?? overlapping(agenda, Number.POSITIVE_INFINITY, now) ??
     waitingForUser(agenda, heldCount) ?? leftOpen(agenda) ?? ahead(agenda, now, byHand) ?? (setup.hasApplications || setup.hasJobs
     ? step("今天没有要处理的事", "可以再找几个合适的岗位。", "找岗位", { kind: "jobs" })
     : step("去找第一个岗位", "说说想找什么，或者粘贴一个岗位链接。", "找岗位", { kind: "jobs" }));
+}
+
+/** The first pair that runs at once; the later one is offered to be moved. */
+function overlapping({ interviews }: TodayAgenda, until: number, now: number): TodayStep | undefined {
+  const later = interviews.find((item) => item.clash?.overlaps && item.clash.start <= item.start &&
+    item.clash.start < until && item.interview.interviewType !== "assessment");
+  if (!later?.clash) return undefined;
+  return {
+    title: translateFormat("{first}和{second}的面试时间撞了", {
+      first: later.clash.application.companyName, second: later.application.companyName,
+    }),
+    detail: translateFormat("{when} · 给 {company} 写一句改时间", {
+      when: timeLabel(later.start, now), company: later.application.companyName,
+    }),
+    button: translate("改个时间"),
+    action: { kind: "reschedule", applicationId: later.application.id, interviewId: later.interview.id },
+  };
 }
 
 /** What is over after tomorrow: a last day, or an interview of tomorrow nothing was prepared for. */
@@ -95,8 +115,10 @@ function ahead(agenda: TodayAgenda, now: number, byHand: boolean): TodayStep | u
       button: translate("去投递"), action: { kind: "apply", jdId: job.id },
     };
   }
-  return agenda.followUps.length
-    ? counted("有 {count} 个投递该跟进了", agenda.followUps.length, "很久没动静，问一句或者放下它。", "看看", "followUps")
+  const { apart, together } = arrivedTogether(agenda.followUps);
+  if (apart.length) return counted("有 {count} 个投递该跟进了", apart.length, "很久没动静，问一句或者放下它。", "看看", "followUps");
+  return together.length
+    ? counted("导入的 {count} 个旧投递还没有消息", together.length, "不急，有空点开看看，放下的可以一起标掉。", "看看", "followUps")
     : undefined;
 }
 

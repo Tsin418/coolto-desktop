@@ -6,6 +6,7 @@ import HeldSubmissions from "../agent-tasks/HeldSubmissions.vue";
 import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { desktopApi } from "../lib/desktop-api";
 import MailFoundNotices from "../mail/MailFoundNotices.vue";
+import { openReply } from "../reply/open-reply";
 import { trackerNow } from "../tracker/tracker-clock";
 import TodayDeadlines from "./TodayDeadlines.vue";
 import TodayDoneBar from "./TodayDoneBar.vue";
@@ -76,7 +77,9 @@ function go(): void {
   if (action.kind === "join") void join(action.url);
   else if (action.kind === "open") emit("openApplication", action.applicationId, action.interviewId || undefined);
   else if (action.kind === "prepare") emit("prepareInterview", action.applicationId, action.interviewId);
-  else if (action.kind === "section") void show(action.section);
+  else if (action.kind === "reschedule") {
+    openReply({ applicationId: action.applicationId, interviewId: action.interviewId, kind: "times" });
+  } else if (action.kind === "section") void show(action.section);
   else if (action.kind === "apply") emit("apply", action.jdId);
   else if (action.kind === "connect") emit("connectModel");
   else if (action.kind === "resume") emit("importResume");
