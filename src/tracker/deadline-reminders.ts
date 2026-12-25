@@ -60,9 +60,10 @@ export function deadlineReminders(input: {
 export function silenced(
   reminder: Reminder, application: DeadlineApplication | undefined, muted: ReadonlySet<string>,
 ): boolean {
+  if (answeredOffer(reminder, application)) return true;
   if (!reminder.dueAt) return false;
   if (application?.status === "rejected") return true;
-  return muted.has(taskKey(reminder.id)) || answeredOffer(reminder, application) ||
+  return muted.has(taskKey(reminder.id)) ||
     (muted.has(offerKey(reminder.applicationId)) && application?.offer?.replyBy === localDay(reminder.dueAt));
 }
 

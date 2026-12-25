@@ -10,7 +10,7 @@ import { vRoving } from "../lib/roving-list";
 import { applicationStage } from "../tracker/application-board";
 import {
   buildApplicationCalendar,
-  calendarChildren,
+  calendarReminders,
   calendarInterviews,
   CALENDAR_WEEKDAYS,
   initialCalendarAnchor,
@@ -28,7 +28,7 @@ defineEmits<{ open: [application: ApplicationRecord] }>();
 const NO_TIME = "1970-01-01T00:00:00.000Z";
 const shownInterviews = computed(() => calendarInterviews(props.applications, props.interviews, trackerNow.value)
   .sort((left, right) => Date.parse(left.scheduledAt ?? NO_TIME) - Date.parse(right.scheduledAt ?? NO_TIME)));
-const shownReminders = computed(() => calendarChildren(props.applications, props.reminders)
+const shownReminders = computed(() => calendarReminders(props.applications, props.reminders)
   .sort((left, right) => Date.parse(left.remindAt) - Date.parse(right.remindAt)));
 const shownDeadlines = computed(() => deadlines(props.applications, props.reminders));
 const deadlineLabel = (item: Deadline): string => item.reminder

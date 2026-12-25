@@ -1,4 +1,5 @@
-import type { InterviewRound, Reminder } from "../../../shared/types.js";
+import type { ApplicationRecord, InterviewRound, Reminder } from "../../../shared/types.js";
+import { answeredOffer } from "../../../../tracker/deadlines.js";
 
 const DEFAULT_INTERVIEW_MINUTES = 60;
 
@@ -12,8 +13,8 @@ export function nextInterview(interviews: InterviewRound[], now: number): Interv
 }
 
 /** The next reminder still to come; one missed by over 24 h stays "scheduled" for good. */
-export function nextReminder(reminders: Reminder[], now: number): Reminder | undefined {
+export function nextReminder(reminders: Reminder[], now: number, application?: ApplicationRecord): Reminder | undefined {
   return reminders
-    .filter((item) => item.status === "scheduled" && Date.parse(item.remindAt) >= now)
+    .filter((item) => item.status === "scheduled" && Date.parse(item.remindAt) >= now && !answeredOffer(item, application))
     .sort((left, right) => Date.parse(left.remindAt) - Date.parse(right.remindAt))[0];
 }

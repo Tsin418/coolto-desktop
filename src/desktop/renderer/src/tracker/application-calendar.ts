@@ -1,5 +1,6 @@
-import type { ApplicationRecord, InterviewRound } from "../../../shared/types.js";
+import type { ApplicationRecord, InterviewRound, Reminder } from "../../../shared/types.js";
 import { calledOff } from "../../../../tracker/called-off.js";
+import { answeredOffer } from "../../../../tracker/deadlines.js";
 import { localeCode } from "../i18n/locale.js";
 
 export interface ApplicationCalendarDay {
@@ -26,6 +27,13 @@ export function calendarChildren<T extends { applicationId: string; status: stri
 ): T[] {
   const shown = new Set(applications.map((item) => item.id));
   return children.filter((item) => shown.has(item.applicationId) && item.status !== "canceled");
+}
+
+/** Without those an answered offer has settled. */
+export function calendarReminders(applications: ApplicationRecord[], reminders: Reminder[]): Reminder[] {
+  const byId = new Map(applications.map((item) => [item.id, item]));
+  return calendarChildren(applications, reminders)
+    .filter((item) => !answeredOffer(item, byId.get(item.applicationId)));
 }
 
 /** Without those a refusal has called off. */

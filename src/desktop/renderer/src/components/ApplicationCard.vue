@@ -41,7 +41,7 @@ const offerFacts = computed(() => {
 });
 const nextInterview = computed(() => upcomingInterview(
   props.interviews.filter((item) => !calledOff(item, props.application.status, trackerNow.value)), trackerNow.value));
-const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value));
+const nextReminder = computed(() => upcomingReminder(props.reminders, trackerNow.value, props.application));
 const outcomes = useInterviewOutcomes();
 /** A round that is over and waits for its result. */
 const ended = computed(() => outcomes ? props.interviews.find((item) => outcomes.asks(item)) : undefined);

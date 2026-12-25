@@ -50,7 +50,11 @@ const OFFER_REPLY = new Set(["回复录用通知", "Reply to the offer"]);
  */
 export function answeredOffer(reminder: Reminder, application: DeadlineApplication | undefined): boolean {
   const offer = application?.offer;
-  if (!reminder.dueAt || !offer) return false;
+  if (!offer) return false;
+  // Nobody picks an interview time once the offer is answered, and a declined one asks for nothing.
+  if (offer.decision !== "pending" && reminder.link) return true;
+  if (!reminder.dueAt) return false;
+  if (offer.decision === "declined") return true;
   const reply = OFFER_REPLY.has(taskName(reminder));
   const sameDay = localDay(reminder.dueAt) === offer.replyBy;
   if (offer.decision !== "pending") return reply || sameDay;

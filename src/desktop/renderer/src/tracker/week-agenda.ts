@@ -1,7 +1,7 @@
 import type { ApplicationRecord, InterviewRound, Reminder } from "../../../shared/types.js";
 import { deadlines, type Deadline } from "../../../../tracker/deadlines.js";
 import { resolveInstant } from "../../../../tracker/zoned-instant.js";
-import { calendarChildren, calendarInterviews } from "./application-calendar.js";
+import { calendarInterviews, calendarReminders } from "./application-calendar.js";
 
 export interface AgendaItem {
   id: string;
@@ -35,7 +35,7 @@ export function weekAgenda(
       const time = interview.scheduledAt ? resolveInstant(interview.scheduledAt, interview.timezone) : Number.NaN;
       return item(interview, time, (interview.durationMinutes ?? 60) * 60_000, { interview });
     }),
-    ...calendarChildren(applications, reminders).filter((reminder) => reminder.status !== "dismissed")
+    ...calendarReminders(applications, reminders).filter((reminder) => reminder.status !== "dismissed")
       .flatMap((reminder) => item(reminder, Date.parse(reminder.remindAt), 0, { reminder })),
     ...deadlines(applications, reminders).flatMap((deadline) =>
       item({ id: deadline.key, applicationId: deadline.applicationId }, deadline.at, 0, { deadline })),

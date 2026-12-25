@@ -146,7 +146,7 @@ function openReminders(
 ): TodayReminder[] {
   return reminders.flatMap((reminder) => {
     const application = applications.get(reminder.applicationId);
-    if (!application || application.status === "rejected" ||
+    if (!application || application.status === "rejected" || answeredOffer(reminder, application) ||
       (reminder.status !== "scheduled" && reminder.status !== "delivered")) return [];
     return [{ application, reminder, due: Date.parse(reminder.dueAt ?? reminder.remindAt), late: false }];
   }).sort((left, right) => left.due - right.due);
