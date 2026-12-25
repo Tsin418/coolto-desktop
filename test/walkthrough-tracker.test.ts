@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { applicationStats } from "../src/tracker/application-stats.js";
 import { silenced } from "../src/tracker/deadline-reminders.js";
 import { answeredOffer } from "../src/tracker/deadlines.js";
 import { todayAgenda } from "../src/tracker/today-agenda.js";
@@ -25,4 +26,9 @@ test("an answered offer leaves no interview time to pick", () => {
   // What the user still has to hand in after saying yes stays.
   assert.equal(answeredOffer(task, application({ offer: offer("accepted") })), false);
   assert.equal(answeredOffer(task, application({ offer: offer("declined") })), true);
+});
+
+test("a page to book an interview on is an answer of the employer", () => {
+  const stats = applicationStats([application({ status: "applied" })], [], [], NOW, [booking]);
+  assert.equal(stats.replied, 1);
 });

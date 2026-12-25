@@ -53,11 +53,12 @@ export function applicationStats(
   interviews: readonly InterviewRound[],
   now = Date.now(),
   /** "完成笔试", from a notice that gives a last day and no round, tells of a test as well. */
-  reminders: readonly Pick<Reminder, "applicationId" | "title" | "dueAt">[] = [],
+  reminders: readonly Pick<Reminder, "applicationId" | "title" | "dueAt" | "link">[] = [],
 ): ApplicationStats {
   const history = grouped(events, (event) => event.applicationId);
   const rounds = interviews.filter((item) => item.status !== "canceled");
-  const answered = new Set(rounds.map((item) => item.applicationId));
+  // A page to pick an interview time on is an answer as well.
+  const answered = new Set([...rounds, ...reminders.filter((item) => item.link)].map((item) => item.applicationId));
   // Many employers send the same test to everybody who applies.
   const met = new Set(rounds.filter((item) => item.interviewType !== "assessment")
     .map((item) => item.applicationId));
