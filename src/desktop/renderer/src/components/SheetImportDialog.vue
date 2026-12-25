@@ -8,6 +8,7 @@ import { useEscapeLayer } from "../composables/use-escape-layer";
 import { startSheetImport } from "../tracker/use-sheet-batch";
 import { useSheetPreview } from "../tracker/use-sheet-preview";
 import SheetImportPreview from "./SheetImportPreview.vue";
+import SheetRecentImports from "./SheetRecentImports.vue";
 
 const props = defineProps<{ applications: readonly ApplicationRecord[] }>();
 const emit = defineEmits<{ close: [] }>();
@@ -46,6 +47,7 @@ function confirm(): void {
         <textarea v-model="text" class="sheet-paste" rows="10" autofocus spellcheck="false" :aria-label="$t('粘贴表格内容')"
           :placeholder="$t('公司　岗位　投递日期　状态　……')" data-testid="sheet-paste" @paste="pasted" />
         <input ref="picker" class="sr-only" type="file" accept=".csv,.tsv,.txt,.xlsx" tabindex="-1" aria-hidden="true" data-testid="sheet-file" @change="choose" />
+        <SheetRecentImports @undo="emit('close')" />
       </template>
       <SheetImportPreview v-else :preview="preview" />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>

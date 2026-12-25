@@ -34,6 +34,12 @@
 .sheet-dialog .dialog-actions { flex: none; margin-top: 0; }
 .sheet-pick { margin-right: auto; }
 
+.sheet-recent h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; }
+.sheet-recent ul { max-height: 132px; margin: 0; padding: 2px; overflow: auto; list-style: none; }
+.sheet-recent li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0; font-size: 12px; }
+.sheet-recent li span { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.sheet-recent small { display: block; color: var(--muted); font-size: 11px; }
+
 .sheet-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--muted); font-size: 12px; }
 .sheet-summary label { display: inline-flex; align-items: center; gap: 6px; }
 .sheet-table { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }

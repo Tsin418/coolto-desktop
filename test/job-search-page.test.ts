@@ -320,3 +320,26 @@ test("a batch is written down before its first job is saved and forgotten when t
   await actions.save([job("c")]);
   assert.deepEqual(calls, ["c"]);
 });
+
+test("a batch longer than the list on this computer holds is listed as far as it goes, and the rest joins as room is made", async () => {
+  const listed = new Set<string>();
+  let most = 0;
+  let afterFirst: string[] = [];
+  const { actions } = actionsWith({
+    keep: async ({ jobIds, keep }) => {
+      assert.ok(jobIds.length <= 500, "the app refuses a longer list");
+      for (const id of jobIds) { if (keep) listed.add(id); else listed.delete(id); }
+      most = Math.max(most, listed.size);
+    },
+    save: async ([id]) => {
+      if (id === "2") afterFirst = [...listed];
+      listed.delete(id!);
+      return id === "0" ? { saved: [], existing: [], failed: [{ id, title: id, message: "没读到" }] }
+        : { saved: [{ id: id!, jdId: `jd-${id}` }], existing: [], failed: [] };
+    },
+  });
+  await actions.save(Array.from({ length: 520 }, (_, index) => job(String(index))));
+  assert.deepEqual([afterFirst.length, afterFirst.includes("500"), afterFirst.includes("501"), afterFirst.includes("502")], [500, true, true, false]);
+  assert.ok(most <= 501);
+  assert.equal(listed.size, 0, "a run that came to its end leaves nothing behind");
+});

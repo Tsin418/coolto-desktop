@@ -181,10 +181,10 @@ export class DesktopAgentRuntime {
     if (!conversationId) return;
     const context = this.#contexts.get(conversationId);
     if (!context) return;
-    await this.#enqueuePersist(() => this.#store.saveMessages(
-      conversationId, transcriptSoFar(context), undefined, undefined, undefined,
-      createInterruptedTerminal(context),
-    ));
+    await this.#enqueuePersist(async () => {
+      if (!context.outcomeSaved) await this.#store.saveMessages(
+        conversationId, transcriptSoFar(context), undefined, undefined, undefined, createInterruptedTerminal(context));
+    });
   }
   /** 串行化持久化任务，避免并发写同一会话文件；单任务失败不阻塞后续。 */
   #enqueuePersist<T>(task: () => Promise<T>): Promise<T> {

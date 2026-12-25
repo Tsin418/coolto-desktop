@@ -66,8 +66,8 @@ export function registerApplicationIpc(
   );
   ipcMain.handle(
     "applications:prepare-delete",
-    async (_event, raw: unknown) =>
-      (await getProposals()).prepareDelete(parseApplicationId(raw)),
+    async (_event, raw: unknown, brought?: unknown) =>
+      (await getProposals()).prepareDelete(parseApplicationId(raw), brought === undefined ? undefined : parseApplicationId(brought)),
   );
   ipcMain.handle(
     "applications:execute-proposal",

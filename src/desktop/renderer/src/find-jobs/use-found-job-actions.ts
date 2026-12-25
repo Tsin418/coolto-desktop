@@ -1,5 +1,6 @@
 import { computed, shallowRef } from "vue";
 
+import { MAX_UNSAVED } from "../../../../job-search/search-state.js";
 import type { DesktopApi, FoundJobView } from "../../../shared/types.js";
 import { desktopErrorMessage } from "../chat/desktop-error-message.js";
 import { translate, translateFormat } from "../i18n/locale.js";
@@ -65,8 +66,13 @@ export function useFoundJobActions(input: {
     const step = (change: Partial<SaveProgress>): void => {
       if (progress.value) progress.value = { ...progress.value, ...change };
     };
+    // The list on this computer holds so many; the rest join it as room is made.
+    let listed = Math.min(batchIds.length, MAX_UNSAVED);
+    const keep = async (ids: string[], on: boolean): Promise<void> => {
+      if (ids.length) await api.jobSearch.keep({ jobIds: ids, keep: on }).catch(() => undefined);
+    };
     try {
-      if (batchIds.length) await api.jobSearch.keep({ jobIds: batchIds, keep: true }).catch(() => undefined);
+      await keep(batchIds.slice(0, listed), true);
       const left = await inTurns(missing, 1, () => Boolean(progress.value?.stopping), async (job) => {
         try {
           const result = await api.jobSearch.save([job.id]);
@@ -80,6 +86,7 @@ export function useFoundJobActions(input: {
           lost.push({ job, message: desktopErrorMessage(cause) });
         }
         step({ done: added.length + existing, failed: lost.length });
+        if (listed < batchIds.length) await keep([batchIds[listed++]!], true);
       });
       // What was not saved stays picked, so one click goes on with it.
       for (const { id } of [...left, ...lost.map(({ job }) => job)]) pick(id, true);
@@ -88,7 +95,7 @@ export function useFoundJobActions(input: {
       if (jobs.length > 1) batch.value = [...known.values()];
       if (added.length) run.page!.saved(added);
       // The run came to its end, finished or stopped by the user: what is left is on the page.
-      if (batchIds.length) await api.jobSearch.keep({ jobIds: batchIds, keep: false }).catch(() => undefined);
+      for (let from = 0; from < batchIds.length; from += MAX_UNSAVED) await keep(batchIds.slice(from, from + MAX_UNSAVED), false);
     } finally { busy.value = false; progress.value = undefined; }
     return known;
   }

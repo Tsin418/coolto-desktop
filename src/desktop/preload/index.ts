@@ -18,6 +18,7 @@ import { jobSearchPreloadApi } from "./job-search-api.js";
 import { childApi, subscribeIpc } from "./ipc-helpers.js";
 import { conversationPreloadApi } from "./conversation-api.js";
 import { answersPreloadApi } from "./answers-api.js";
+import { experiencesPreloadApi, profilePreloadApi } from "./experiences-api.js";
 import { materialPreloadApi } from "./material-api.js";
 import { applyPreloadApi } from "./apply-api.js";
 import { fillPadPreloadApi } from "./fill-pad-api.js";
@@ -95,33 +96,8 @@ const api: DesktopApi = {
   jobAssets: jobAssetsPreloadApi,
   apply: applyPreloadApi,
   fillPad: fillPadPreloadApi,
-  experiences: {
-    search: (options) => ipcRenderer.invoke("experiences:search", options),
-    get: (experienceId) => ipcRenderer.invoke("experiences:get", experienceId),
-    history: (input) => ipcRenderer.invoke("experiences:history", input),
-    prepareCreate: (input) => ipcRenderer.invoke("experiences:prepare-create", input),
-    prepareUpdate: (input) => ipcRenderer.invoke("experiences:prepare-update", input),
-    prepareArchive: (id) => ipcRenderer.invoke("experiences:prepare-archive", id),
-    prepareRestore: (id) => ipcRenderer.invoke("experiences:prepare-restore", id),
-    prepareDelete: (id) => ipcRenderer.invoke("experiences:prepare-delete", id),
-    prepareRestoreRevision: (input) =>
-      ipcRenderer.invoke("experiences:prepare-restore-revision", input),
-    syncIssue: (id) => ipcRenderer.invoke("experiences:sync-issue", id),
-    prepareAcceptServer: (id) =>
-      ipcRenderer.invoke("experiences:prepare-accept-server", id),
-    prepareReapply: (id) => ipcRenderer.invoke("experiences:prepare-reapply", id),
-    prepareSaveAsNew: (id) =>
-      ipcRenderer.invoke("experiences:prepare-save-as-new", id),
-    executeProposal: (id) =>
-      ipcRenderer.invoke("experiences:execute-proposal", id),
-  },
-  profile: {
-    get: () => ipcRenderer.invoke("profile:get"),
-    prepareUpdate: (changes) => ipcRenderer.invoke("profile:prepare-update", changes),
-    prepareReapply: (changes) => ipcRenderer.invoke("profile:prepare-reapply", changes),
-    prepareAcceptServer: () => ipcRenderer.invoke("profile:prepare-accept-server"),
-    executeProposal: (id) => ipcRenderer.invoke("profile:execute-proposal", id),
-  },
+  experiences: experiencesPreloadApi,
+  profile: profilePreloadApi,
   answers: answersPreloadApi,
   material: materialPreloadApi,
   originalFiles: originalFilesPreloadApi,
@@ -133,12 +109,17 @@ const api: DesktopApi = {
     prepareUpdate: (input) => ipcRenderer.invoke("applications:prepare-update", input),
     prepareTransition: (input) =>
       ipcRenderer.invoke("applications:prepare-transition", input),
-    prepareDelete: (applicationId) =>
-      ipcRenderer.invoke("applications:prepare-delete", applicationId),
+    prepareDelete: (applicationId, brought) =>
+      ipcRenderer.invoke("applications:prepare-delete", applicationId, brought),
     executeProposal: (proposalId) =>
       ipcRenderer.invoke("applications:execute-proposal", proposalId),
     restoreDeleted: (applicationId) => ipcRenderer.invoke("applications:restore-deleted", applicationId),
     saveSheet: (content) => ipcRenderer.invoke("applications:save-sheet", content),
+    importBatches: {
+      list: () => ipcRenderer.invoke("applications:import-batches"),
+      record: (input) => ipcRenderer.invoke("applications:record-import", input),
+      forget: (input) => ipcRenderer.invoke("applications:forget-import", input),
+    },
   },
   tracker: {
     detail: (applicationId) => ipcRenderer.invoke("tracker:detail", applicationId),

@@ -24,27 +24,6 @@ import type {
   ApplicationTombstone,
   ApplicationWriteProposal,
 } from "../../../tracker/types.js";
-import type {
-  ExperienceCreateInput,
-  ExperienceDetail,
-  ExperienceSearchOptions,
-  ExperienceSearchResult,
-  UserProfile,
-} from "../../../api/types.js";
-import type {
-  ProfileChangeSet,
-  ProfileContactView,
-  ProfileWriteProposal,
-} from "../../../profile/types.js";
-import type {
-  ExperienceExecutionResult,
-  ExperienceHistoryPage,
-  ExperienceHistoryRequest,
-  ExperiencePrepareRevisionRestoreRequest,
-  ExperiencePrepareUpdateRequest,
-  ExperienceSyncIssueView,
-  ExperienceWriteProposal,
-} from "../../../experience/maintenance-types.js";
 import type { DesktopAgentEvent, DesktopApprovalRequest } from "./approvals.js";
 import type { DesktopPlatform } from "./browser.js";
 import type { BrowserDesktopApi } from "./browser-api.js";
@@ -84,6 +63,8 @@ import type { DataRestoreDesktopApi } from "./data-restore.js";
 import type { LocalClearResultView, PrivacyDesktopApi } from "./privacy.js";
 import type { AiProviderDesktopApi } from "./ai-provider.js";
 import type { AnswersDesktopApi } from "./answers.js";
+import type { ExperiencesDesktopApi, ProfileDesktopApi } from "./experiences-api.js";
+import type { SheetImportBatchesApi } from "./sheet-batches.js";
 import type { FillPadDesktopApi } from "./fill-pad.js";
 import type { MaterialApi } from "./material.js";
 import type { OriginalFilesDesktopApi } from "./original-files.js";
@@ -152,31 +133,8 @@ export interface DesktopApi {
   deliveryResumeFiles: DeliveryResumeFilesDesktopApi;
   jobAssets: JobAssetsDesktopApi;
   apply: ApplyDesktopApi;
-  experiences: {
-    search(options?: ExperienceSearchOptions): Promise<ExperienceSearchResult>;
-    get(experienceId: string): Promise<ExperienceDetail>;
-    history(input: ExperienceHistoryRequest): Promise<ExperienceHistoryPage>;
-    prepareCreate(input: ExperienceCreateInput): Promise<ExperienceWriteProposal>;
-    prepareUpdate(input: ExperiencePrepareUpdateRequest): Promise<ExperienceWriteProposal>;
-    prepareArchive(experienceId: string): Promise<ExperienceWriteProposal>;
-    prepareRestore(experienceId: string): Promise<ExperienceWriteProposal>;
-    prepareDelete(experienceId: string): Promise<ExperienceWriteProposal>;
-    prepareRestoreRevision(
-      input: ExperiencePrepareRevisionRestoreRequest,
-    ): Promise<ExperienceWriteProposal>;
-    syncIssue(experienceId: string): Promise<ExperienceSyncIssueView>;
-    prepareAcceptServer(experienceId: string): Promise<ExperienceWriteProposal>;
-    prepareReapply(experienceId: string): Promise<ExperienceWriteProposal>;
-    prepareSaveAsNew(experienceId: string): Promise<ExperienceWriteProposal>;
-    executeProposal(proposalId: string): Promise<ExperienceExecutionResult>;
-  };
-  profile: {
-    get(): Promise<ProfileContactView>;
-    prepareUpdate(changes: ProfileChangeSet): Promise<ProfileWriteProposal>;
-    prepareReapply(changes: ProfileChangeSet): Promise<ProfileWriteProposal>;
-    prepareAcceptServer(): Promise<ProfileWriteProposal>;
-    executeProposal(proposalId: string): Promise<UserProfile>;
-  };
+  experiences: ExperiencesDesktopApi;
+  profile: ProfileDesktopApi;
   answers: AnswersDesktopApi;
   fillPad: FillPadDesktopApi;
   material: MaterialApi;
@@ -188,7 +146,7 @@ export interface DesktopApi {
     prepareCreate(input: ApplicationCreateInput): Promise<ApplicationWriteProposal>;
     prepareUpdate(input: ApplicationPrepareUpdateRequest): Promise<ApplicationWriteProposal>;
     prepareTransition(input: ApplicationTransitionRequest): Promise<{ id: string }>;
-    prepareDelete(applicationId: string): Promise<ApplicationDeleteHandle>;
+    prepareDelete(applicationId: string, brought?: string): Promise<ApplicationDeleteHandle>;
     executeProposal(
       proposalId: string,
     ): Promise<ApplicationRecord | ApplicationTombstone>;
@@ -196,6 +154,7 @@ export interface DesktopApi {
     restoreDeleted(applicationId: string): Promise<ApplicationRecord>;
     /** Asks where to write the exported table; null when the user gives up. */
     saveSheet(content: string): Promise<{ fileName: string } | null>;
+    importBatches: SheetImportBatchesApi;
   };
   tracker: {
     detail(applicationId: string): Promise<ApplicationTrackerDetail>;

@@ -27,6 +27,12 @@ export class ApplyDraftStore {
     return this.#inTurn(async () => structuredClone((await this.#load()).get(jdId) ?? emptyApplyDraft(jdId)));
   }
 
+  /** True when there are words for this job; a way or a resume that was only picked is quickly picked again. */
+  public async hasText(jdId: string): Promise<boolean> {
+    const { messages, referral } = await this.get(jdId);
+    return Object.keys(messages).length > 0 || Boolean(referral?.contact || referral?.code);
+  }
+
   /** Fails while the file does not open: a backup must not take that for "nothing written yet". */
   public all(): Promise<ApplyDraft[]> {
     return this.#inTurn(async () => {

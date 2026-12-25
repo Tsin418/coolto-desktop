@@ -1,5 +1,6 @@
 import { createUuidV7 } from "../../../sync/uuid-v7.js";
 import { assertApplicationTransition } from "../../../tracker/application-status.js";
+import { APPLICATION_GONE } from "../../../tracker/types.js";
 import type {
   ApplicationCreateInput,
   ApplicationListOptions,
@@ -163,9 +164,9 @@ export class ApplicationSyncStore {
     return this.#finish(entity.entityId);
   }
 
-  /** The job a delete would take along; only one that was created with the application and is still bare. */
-  public jobGoingWith(id: string): { id: string; title: string; company: string } | undefined {
-    const job = companionJob(this.store, this.#active(id));
+  /** The job a delete would take along; only one that is still bare, see `companionJob`. */
+  public jobGoingWith(id: string, brought?: string): { id: string; title: string; company: string } | undefined {
+    const job = companionJob(this.store, this.#active(id), brought);
     return job && { id: job.entityId, title: String(job.payload.title), company: String(job.payload.company ?? "") };
   }
 
@@ -177,7 +178,7 @@ export class ApplicationSyncStore {
   ): Promise<ApplicationTombstone> {
     const entity = this.#active(id);
     const now = new Date().toISOString();
-    const found = withJob ? companionJob(this.store, entity) : undefined;
+    const found = withJob ? companionJob(this.store, entity, withJob) : undefined;
     const job = found?.entityId === withJob ? found : undefined;
     // Its interviews, notes, reminders and status history are deleted in the same transaction.
     const mutations = applicationDeleteMutations(this.store, entity, operationId, now, job);
@@ -204,7 +205,7 @@ export class ApplicationSyncStore {
     if (!normalized) throw new Error("applicationId 不能为空");
     const entity = this.store.getEntity("application", normalized);
     if (!entity || entity.operation === "delete") {
-      throw new Error("这条投递已不存在");
+      throw new Error(APPLICATION_GONE);
     }
     return entity;
   }

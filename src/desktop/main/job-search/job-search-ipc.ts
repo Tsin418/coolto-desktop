@@ -13,7 +13,7 @@ export const JOB_SEARCH_IPC_CHANNELS = [
   "job-search:set-watch", "job-search:seen", "job-search:board",
 ] as const;
 
-export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">): void {
+export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">) {
   let made: { owner: object; service: JobSearchService } | undefined;
   const send = (channel: string, value: unknown) => {
     if (!window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send(channel, value);
@@ -55,4 +55,5 @@ export function registerJobSearchIpc(ipcMain: IpcMain, window: BrowserWindow, se
 
   // Nothing is asked for a user who follows no company or switched the check off.
   scheduleChecks(window, () => { void service().then((current) => current.checkDue()).catch(() => undefined); });
+  return { librarySaved: () => { void service().then((current) => current.librarySaved()).catch(() => undefined); } };
 }

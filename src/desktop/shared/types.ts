@@ -79,6 +79,7 @@ export type * from "./types/tracker-child-api.js";
 export type * from "./types/delivery-resume-files.js";
 export type * from "./types/calendar.js";
 export type * from "./types/job-search.js";
+export type * from "./types/sheet-batches.js";
 export type * from "./types/privacy.js";
 export type * from "./types/data-recovery.js";
 export type * from "./types/data-restore.js";

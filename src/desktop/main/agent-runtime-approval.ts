@@ -7,7 +7,7 @@ import { AgentRuntimeEvents } from "./agent-runtime-events.js";
 import { keepSentMessage, textMessage } from "./agent-prompt-message.js";
 import { continuationScope } from "./agent-turn-signals.js";
 import { runContinuationPrompt } from "./agent-runtime-prompt.js";
-import { persistEveryTurn, saveBeforeRun, type AgentRunPersistence } from "./agent-runtime-run.js";
+import { persistEveryTurn, saveBeforeRun, saveOutcome, type AgentRunPersistence } from "./agent-runtime-run.js";
 import { continueAfterResumeAugmentation } from "./resume-augmentation-resolution.js";
 import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
 import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
@@ -45,12 +45,13 @@ export async function resolveAgentApproval(options: {
   } else await options.runGate.beginAfterCurrent(options.conversationId);
   // A Stop during context load or while queued still applies: never reset it.
   const isCancelRequested = () => options.stop.aborted;
+  delete context.outcomeSaved;
   const unbindStop = context.agent.bindRunSignal(options.stop);
   const unsubscribePersist = persistEveryTurn(options.conversationId, context, options.persistence);
   const unbindCompaction = compactDuringAgentRun(context);
   const saveTranscript = async (cancelled: boolean) => {
     await showUndecidedJobs(context);
-    return options.persistence.enqueue(() =>
+    return saveOutcome(context, options.persistence, () =>
       options.conversations.saveMessages(options.conversationId, context.agent.getMessages(),
         undefined, undefined, undefined, createRunTerminalForContext(context, cancelled)));
   };
