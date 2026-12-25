@@ -10,7 +10,7 @@ import { runContinuationPrompt } from "./agent-runtime-prompt.js";
 import { persistEveryTurn, saveBeforeRun, saveOutcome, type AgentRunPersistence } from "./agent-runtime-run.js";
 import { continueAfterResumeAugmentation } from "./resume-augmentation-resolution.js";
 import { createRunTerminalForContext } from "./agent-runtime-terminal.js";
-import { isAgentRunCancelled } from "../../agent/agent-run-signal.js";
+import { isAgentRunCancelled, isEndedByStop } from "../../agent/agent-run-signal.js";
 import { continueAfterResumeStrategyChoice, pendingResumeStrategyChoice } from "./resume-strategy-continuation.js";
 import { activateBestAvailableGeneralResume } from "./resume-strategy-general-selection.js";
 import type { ConversationAgentContext } from "./agent-runtime-context.js";
@@ -135,7 +135,7 @@ export async function resolveAgentApproval(options: {
   } catch (error) {
     keepSentMessage(context);
     // A model run (custom answer, continuation) refused because Stop fired.
-    if (isAgentRunCancelled(error)) return await saveTranscript(true);
+    if (isEndedByStop(error, options.stop)) return await saveTranscript(true);
     failed = true;
     await showUndecidedJobs(context).catch(() => undefined);
     await options.persistence.enqueue(() => options.conversations.saveRunTerminal(
