@@ -6,6 +6,7 @@ import { saveJobLinks, type JobLinkState } from "../../../../jd/page/save-job-li
 import { ipcErrorText } from "../app/ipc-error-text";
 import { appLocale, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
+import { useJobPageOpening } from "./use-job-page-opening";
 
 /** The jobs of a page that lists many: ticked, then saved together. */
 export function useJdBatch(links: () => readonly JobPageLink[], onSaved: () => void) {
@@ -13,8 +14,13 @@ export function useJdBatch(links: () => readonly JobPageLink[], onSaved: () => v
   const states = ref(new Map<string, JobLinkState | "known_before">());
   const saving = ref(false);
   const result = ref<string>();
+  const pages = useJobPageOpening();
+  let cancelled = false;
   let closed = false;
-  onBeforeUnmount(() => { closed = true; });
+  onBeforeUnmount(() => {
+    closed = true;
+    if (saving.value) pages.stop();
+  });
 
   watch(links, async (now) => {
     ticked.value = new Set();
@@ -45,17 +51,25 @@ export function useJdBatch(links: () => readonly JobPageLink[], onSaved: () => v
     if (saving.value || !chosen.value.length) return;
     saving.value = true;
     result.value = undefined;
+    cancelled = false;
     const { readJobPage, prepareJdCreate, executeJdProposal } = desktopApi.jobAssets;
     const results = await saveJobLinks(chosen.value, {
-      read: readJobPage, prepare: prepareJdCreate, execute: executeJdProposal, stopped: () => closed,
-      onResult: ({ url, state }) => { states.value = new Map(states.value).set(url, state); },
+      read: (url) => readJobPage(url).finally(() => pages.done(url)), prepare: prepareJdCreate, execute: executeJdProposal,
+      stopped: () => closed || cancelled,
+      // What was cancelled is not saved, and did not fail either.
+      onResult: ({ url, state }) => { if (!(cancelled && state === "failed")) states.value = new Map(states.value).set(url, state); },
     });
     saving.value = false;
-    result.value = summaryOf(results);
+    result.value = summaryOf(cancelled ? results.filter(({ state }) => state !== "failed") : results);
     if (results.some(({ state }) => state === "saved")) onSaved();
   }
 
-  return { ticked, states, saving, result, open, chosen, all, done, toggle, toggleAll, save };
+  function cancel(): void {
+    cancelled = true;
+    pages.stop();
+  }
+
+  return { ticked, states, saving, result, opening: pages.opening, open, chosen, all, done, toggle, toggleAll, save, cancel };
 }
 
 function summaryOf(results: ReadonlyArray<{ state: JobLinkState; reason?: unknown }>): string {

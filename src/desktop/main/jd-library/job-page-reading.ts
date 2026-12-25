@@ -1,0 +1,42 @@
+/**
+ * Reads the job behind a link for the dialogs: with a plain request first, and only when the page says
+ * it needs a browser, in the unseen window. A page that asks for a sign-in or a check, or that says
+ * the job is closed, is not tried again.
+ */
+import type { JobPage } from "../../../jd/page/job-page-types.js";
+import { NoJobOnPageError } from "../../../jd/page/page-problem.js";
+import { readJobPage } from "../../../jd/page/read-job-page.js";
+import { READ_STOPPED } from "./hidden-page-reader.js";
+
+export interface JobPageReading {
+  /** `opening`: the page is now being opened in the background, which takes some seconds longer. */
+  read(url: string, opening?: () => void): Promise<JobPage>;
+  /** Cancel, a closed window or quitting: every read under way ends at once. */
+  stop(): void;
+}
+export interface JobPageReadingPorts {
+  plain?: typeof readJobPage;
+  hidden: { read(url: string, signal: AbortSignal): Promise<JobPage> };
+}
+
+export function createJobPageReading({ plain = readJobPage, hidden }: JobPageReadingPorts): JobPageReading {
+  const running = new Set<AbortController>();
+  return {
+    read: async (url, opening) => {
+      const stop = new AbortController();
+      running.add(stop);
+      try {
+        return await plain(url, { signal: stop.signal }).catch((error: unknown) => {
+          if (stop.signal.aborted || !(error instanceof NoJobOnPageError) || error.problem !== "script") throw error;
+          opening?.();
+          return hidden.read(url, stop.signal);
+        });
+      } catch (error) {
+        throw stop.signal.aborted ? new Error(READ_STOPPED) : error;
+      } finally {
+        running.delete(stop);
+      }
+    },
+    stop: () => { for (const one of running) one.abort(); },
+  };
+}

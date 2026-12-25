@@ -25,7 +25,7 @@ const props = defineProps<{
   /** A new job with nothing in it yet: say how to take one over from the user's own browser. */
   tip?: boolean;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number]; toggle: [index: number]; whole: []; saved: []; done: []; opened: [] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; toggle: [index: number]; whole: []; saved: []; done: []; opened: []; cancel: [] }>();
 async function openInBrowser(url: string): Promise<void> {
   await openPresentedBrowser(desktopApi, { url });
   emit("opened");
@@ -39,10 +39,11 @@ defineExpose({ focus: () => partChoices.value?.focus(), save: () => partChoices.
 <template>
   <div v-if="link || notice || choices.length" class="jd-source-help">
     <p role="status" :class="{ 'jd-source-empty': !notice }">{{ notice }}</p>
-    <div v-if="link || (failedLink && browserHelps)" class="jd-source-actions">
+    <div v-if="reading || link || (failedLink && browserHelps)" class="jd-source-actions">
       <button v-if="link" class="secondary-button icon-label" type="button" :disabled="reading" @click="emit('read', link)">
         <Link2 :size="14" aria-hidden="true" />{{ reading ? $t('正在读取…') : failedLink ? $t('再试一次') : $t('读取这个链接') }}
       </button>
+      <button v-if="reading" class="secondary-button" type="button" data-testid="cancel-reading" @click="emit('cancel')">{{ $t('取消读取') }}</button>
       <button v-if="failedLink && browserHelps" class="secondary-button icon-label" type="button" @click="openInBrowser(failedLink)">
         <Globe :size="14" aria-hidden="true" />{{ $t('在内置浏览器打开') }}
       </button>

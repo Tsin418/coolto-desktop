@@ -8,6 +8,7 @@ import { saveJobLinks } from "../../../../jd/page/save-job-links";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
+import { useJobPageOpening } from "./use-job-page-opening";
 
 export interface LinkRow {
   url: string;
@@ -26,8 +27,13 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
   const reading = ref(false);
   const saving = ref(false);
   const result = ref<string>();
+  const pages = useJobPageOpening();
+  let cancelled = false;
   let closed = false;
-  onBeforeUnmount(() => { closed = true; });
+  onBeforeUnmount(() => {
+    closed = true;
+    if (reading.value) pages.stop();
+  });
 
   watch(() => links().join("\n"), () => {
     // What was read stays read while the user edits the list.
@@ -46,12 +52,13 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
   async function read(): Promise<void> {
     if (reading.value) return;
     reading.value = true;
+    cancelled = false;
     result.value = undefined;
     const queue = [...waiting.value];
     // Only a help: without the library a saved job is still found when it is saved.
     const saved = await desktopApi.jobAssets.get().then(({ jds }) => jds, () => []);
     const next = async (): Promise<void> => {
-      for (let row = queue.shift(); row && !closed; row = queue.shift()) await readOne(row, saved);
+      for (let row = queue.shift(); row && !closed && !cancelled; row = queue.shift()) await readOne(row, saved);
     };
     await Promise.all(Array.from({ length: AT_ONCE }, next));
     reading.value = false;
@@ -68,9 +75,17 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
       const known = saved.some((jd) => sameJobUrl(jd.sourceUrl, page.sourceUrl || row.url));
       row.state = row.reason ? "unread" : known ? "known" : "read";
     } catch (cause) {
-      row.state = "unread";
-      row.reason = ipcErrorText(cause, "读取失败，请稍后再试，或直接粘贴正文");
+      // Cancelled is not a failure: the link waits for the next go.
+      row.state = cancelled ? "waiting" : "unread";
+      if (!cancelled) row.reason = ipcErrorText(cause, "读取失败，请稍后再试，或直接粘贴正文");
+    } finally {
+      pages.done(row.url);
     }
+  }
+
+  function cancel(): void {
+    cancelled = true;
+    pages.stop();
   }
 
   function toggle(url: string): void {
@@ -103,5 +118,5 @@ export function useJdLinks(links: () => readonly string[], onSaved: () => void) 
     if (count("saved")) onSaved();
   }
 
-  return { rows, chosen, waiting, unticked, reading, saving, result, read, toggle, save };
+  return { rows, chosen, waiting, unticked, reading, saving, result, opening: pages.opening, read, cancel, toggle, save };
 }

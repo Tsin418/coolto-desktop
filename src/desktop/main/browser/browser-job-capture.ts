@@ -4,7 +4,7 @@ import { findDuplicateJd, jobUrlKey } from "../../../jd/duplicates.js";
 import type { JdFormInput } from "../../../jd/library-types.js";
 import type { JobPage } from "../../../jd/page/job-page-types.js";
 import { jobsInOpenPage, type OpenPageJobs, type OpenPageLink, type PageLink } from "../../../jd/page/open-page.js";
-import { needsAPerson } from "../../../jd/page/page-problem.js";
+import { needsAPerson, NoJobOnPageError } from "../../../jd/page/page-problem.js";
 import { oneAtATime, saveJobLinks } from "../../../jd/page/save-job-links.js";
 import type {
   BrowserPageJobsView, BrowserSaveJobInput, BrowserSaveJobResult, BrowserSaveJobsResult,
@@ -114,7 +114,9 @@ export class BrowserJobCapture {
         // A site that asks for a sign-in or a check is not asked again and again.
         if (closed.has(host)) throw closed.get(host);
         return this.ports.readLink(url).catch((error: unknown) => {
-          if (needsAPerson(error)) closed.set(host, error);
+          // One page that stayed empty in the background says nothing about the others of its site.
+          const onlyThisPage = error instanceof NoJobOnPageError && error.problem === "script";
+          if (needsAPerson(error) && !onlyThisPage) closed.set(host, error);
           throw error;
         });
       },

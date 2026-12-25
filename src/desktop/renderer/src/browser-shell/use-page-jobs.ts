@@ -115,6 +115,7 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
     const lost: typeof failures.value = [];
     let first = true;
     let broken = "";
+    let dropped = 0;
     const left = await inTurns(jobs, 2, () => Boolean(progress.value?.stopping || broken), async ({ url, title }) => {
       // A retry goes on with the list of the first click, which may no longer be the open one.
       const how = again ? { fresh: false, again: first } : { fresh: first };
@@ -122,6 +123,8 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       try {
         const { items, reason } = await shell.savePageJobs({ readId, urls: [url], ...how });
         const state = items[0]?.state ?? "failed";
+        // Stopped while it was being read: it did not fail, it was left out.
+        if (state === "failed" && progress.value?.stopping && reason === "已取消读取") { dropped += 1; return; }
         states.push(state);
         if (state === "failed") lost.push({ url, title, message: ipcErrorText(new Error(reason ?? ""), translate("读取失败，请稍后再试，或直接粘贴正文")) });
         else if (view.value) {
@@ -143,14 +146,17 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
       ...(count("card") ? [translateFormat("其中 {count} 个只存了列表上的内容，打开岗位页再点一次「收下岗位」可以补全描述。", { count: count("card") })] : []),
       ...(lost.length ? [translateFormat("{count} 个没有存上：{reason}", { count: lost.length, reason: lost[0]!.message })] : []),
       ...(broken ? [broken] : []),
-      ...(left.length && !broken ? [translateFormat("已停下，还有 {count} 个没有存。", { count: left.length })] : []),
+      ...(left.length + dropped && !broken ? [translateFormat("已停下，还有 {count} 个没有存。", { count: left.length + dropped })] : []),
     ].join(" "), lost.length > 0 || Boolean(broken));
     // Whoever closed the panel, or has something to retry, is told again on the next opening.
     if (lost.length || !open.value) news = message.value;
   }
 
   function stop(): void {
-    if (progress.value) progress.value = { ...progress.value, stopping: true };
+    if (!progress.value) return;
+    progress.value = { ...progress.value, stopping: true };
+    // A page being opened in the background would otherwise be waited for.
+    void shell.stopPageReads?.();
   }
 
   /** Saves what failed again, also after the panel was closed or on another page. */

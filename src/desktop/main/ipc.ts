@@ -31,6 +31,7 @@ import {
   registerJobAssetIpc,
 } from "./job-assets/job-asset-ipc.js";
 import { JD_IPC_CHANNELS, registerJdIpc } from "./jd-library/jd-ipc.js";
+import { createJobPageHost } from "./jd-library/job-page-host.js";
 import { PASTED_SOURCE_IPC_CHANNEL, registerPastedSourceIpc } from "./jd-library/pasted-source-ipc.js";
 import { APPLY_IPC_CHANNELS, registerApplyIpc } from "./apply/apply-ipc.js";
 import { JOB_SEARCH_IPC_CHANNELS, registerJobSearchIpc } from "./job-search/job-search-ipc.js";
@@ -208,12 +209,13 @@ export function registerDesktopIpc(
   };
   registerJobAssetIpc(ipcMain, jobAssets);
   connectJobLibrary(browserWindow, servicesForCurrentUser);
-  registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals);
+  const jobPages = createJobPageHost(window);
+  registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals, jobPages);
   registerPastedSourceIpc(ipcMain, window);
   const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler, fillPadDataChanged);
   registerFillPad(ipcMain, window, { services: servicesForCurrentUser, snapshot: async () => (await jobAssets()).get(), apply });
   const jobSearch = registerJobSearchIpc(ipcMain, window, services);
-  registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds, jobSearch.librarySaved);
+  registerBrowserJobsIpc(ipcMain, browserWindow, async () => (await servicesForCurrentUser()).jds, jobSearch.librarySaved, jobPages);
   registerResumeMaintenanceIpc(ipcMain, async () => resumeMaintenanceFor(
     (await servicesForCurrentUser()).resumes,
     () => createElectronResumeDraftRepository(workspace.apiBaseUrl, workspace.requireOwner().id),

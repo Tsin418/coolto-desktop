@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
 import { splitPostings } from "../../../../jd/several-postings";
@@ -6,10 +6,17 @@ import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
 import { fillFromText, formOfListed, jdFormOfPage, linkToRead, type JdFormField, type JdFormModel, type ListedPart } from "./jd-form";
+import { OPENING_IN_BACKGROUND, useJobPageOpening } from "./use-job-page-opening";
 
 /** Fills the job form from a link, or from one of several jobs in the pasted text. */
 export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, enabled: boolean) {
   const reading = ref(false);
+  const pages = useJobPageOpening();
+  let cancelled = false;
+  /** The link being read just now. */
+  const asking = ref<string>();
+  // A closed dialog leaves no page open behind it.
+  onScopeDispose(() => { if (reading.value) pages.stop(); });
   const notice = ref<string>();
   /** The link that could not be read, and whether the built-in browser can help with it. */
   const failedLink = ref<string>();
@@ -37,6 +44,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const listed = computed(() => found.value.map((part, index) => index === chosen.value ? { ...part, form: form.value } : part));
   const choices = computed(() => links.value.length ? links.value : listed.value.length > 1 ? listed.value : []);
   const shownNotice = computed(() => {
+    if (asking.value && pages.opening.value.has(asking.value)) return translate(OPENING_IN_BACKGROUND);
     if (notice.value || links.value.length || !found.value.length) return notice.value;
     const title = chosen.value === undefined ? undefined : found.value[chosen.value]?.title;
     if (title === undefined) return translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
@@ -58,6 +66,8 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   async function read(url: string): Promise<void> {
     if (reading.value) return;
     reading.value = true;
+    cancelled = false;
+    asking.value = url;
     notice.value = failedLink.value = undefined;
     // A page can take seconds. What the user puts in the box meanwhile is theirs to keep.
     const asked = form.value.rawText;
@@ -71,14 +81,21 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
       if (!page.jobs) { fill(jdFormOfPage(page)); readFrom = page.sourceUrl; }
       if (!parts.value.length) notice.value = translate(page.notice ?? "已从网页读取，请核对后保存。");
     } catch (cause) {
-      if (replaced()) return;
+      if (replaced() || cancelled) return;
       failedLink.value = url;
       // A refused address or a job that is gone is not there either.
       browserHelps.value = /内置浏览器/u.test(String(cause));
       notice.value = ipcErrorText(cause, "读取失败，请稍后再试，或直接粘贴正文");
     } finally {
       reading.value = false;
+      asking.value = undefined;
+      pages.done(url);
     }
+  }
+
+  function cancel(): void {
+    cancelled = true;
+    pages.stop();
   }
 
   async function choose(index: number): Promise<void> {
@@ -138,5 +155,5 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const kind = (pasted: boolean): "imported" | "pasted" | undefined =>
     readFrom && form.value.sourceUrl === readFrom ? "imported" : pasted ? "pasted" : undefined;
 
-  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, leftOut, toggle, whole, takeWhole, resume, forget };
+  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, cancel, choose, leftOut, toggle, whole, takeWhole, resume, forget };
 }

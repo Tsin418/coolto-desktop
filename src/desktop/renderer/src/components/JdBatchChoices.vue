@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { JobPageLink } from "@desktop/types";
 import { useJdBatch } from "../job-assets/use-jd-batch";
+import { OPENING_IN_BACKGROUND } from "../job-assets/use-job-page-opening";
 
 const props = defineProps<{ links: readonly JobPageLink[]; reading: boolean }>();
 const emit = defineEmits<{ choose: [index: number]; saved: [] }>();
-const { ticked, states, saving, result, open, chosen, all, done, toggle, toggleAll, save } = useJdBatch(() => props.links, () => emit("saved"));
+const { ticked, states, saving, result, opening, open, chosen, all, done, toggle, toggleAll, save, cancel } = useJdBatch(() => props.links, () => emit("saved"));
 
 const place = ({ company, location }: JobPageLink): string => [company, location].filter(Boolean).join(" · ");
 </script>
@@ -24,7 +25,9 @@ const place = ({ company, location }: JobPageLink): string => [company, location
         <span v-else-if="states.get(item.url) === 'failed'" class="jd-batch-state failed">{{ $t('没有存上') }}</span>
       </li>
     </ul>
+    <p v-if="saving && opening.size" class="jd-page-note" role="status">{{ $t(OPENING_IN_BACKGROUND) }}</p>
     <div class="jd-batch-actions">
+      <button v-if="saving" class="secondary-button" type="button" @click="cancel">{{ $t('取消读取') }}</button>
       <button class="secondary-button" type="button" :disabled="saving || reading || !chosen.length" @click="save">
         {{ saving ? $t('正在保存…') : chosen.length ? $tf('保存选中的 {count} 个', { count: chosen.length }) : $t('保存选中的岗位') }}
       </button>
