@@ -14,6 +14,7 @@ import MailboxConnectDialog from "./MailboxConnectDialog.vue";
 import NoticePicture from "./NoticePicture.vue";
 import NoticeReplyButton from "./NoticeReplyButton.vue";
 import NoticeResult from "./NoticeResult.vue";
+import { refusedTimes } from "./refused-times";
 import { useNoticeCheck } from "./use-notice-check";
 import { useNoticePicture } from "./use-notice-picture";
 import { useNoticeUndo } from "./use-notice-undo";
@@ -105,7 +106,7 @@ function reply(option: NoticeSlotOption | undefined): void {
   replying.value = {
     applicationId: check.choice.value, notice: notice.value, kind: option ? "confirm" : "times",
     proposed: {
-      ...option ? { start: new Date(option.at).getTime() } : {}, minutes: option?.minutes ?? 60,
+      ...option ? { start: new Date(option.at).getTime() } : { refused: refusedTimes(view.value!.choose!) }, minutes: option?.minutes ?? 60,
       type: test ? "assessment" : "other",
     },
   };

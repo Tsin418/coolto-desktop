@@ -17,10 +17,10 @@ const options = computed(() => props.manual.kinds.map((kind) => ({ value: kind, 
 
 <template>
   <div class="loop-two-column" data-testid="notice-manual">
-    <label><span>{{ $t('要记的是') }}</span>
+    <label v-if="options.length > 1"><span>{{ $t('要记的是') }}</span>
       <DialogSelect :model-value="as || manual.as" :options="options" :disabled="disabled" :aria-label="$t('要记的是')"
         @update:model-value="$emit('time', 'as', $event)" /></label>
-    <label v-if="(as || manual.as) !== 'booking'"><span>{{ $t('日期和时间') }}</span>
+    <label v-if="(as || manual.as) !== 'booking'"><span>{{ options.length > 1 ? $t('日期和时间') : options[0]!.label }}</span>
       <input :value="at" type="datetime-local" max="9999-12-31T23:59" :disabled="disabled" data-testid="notice-manual-time"
         @input="$emit('time', 'at', ($event.target as HTMLInputElement).value)"></label>
   </div>

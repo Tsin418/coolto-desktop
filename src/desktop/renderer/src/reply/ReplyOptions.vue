@@ -39,7 +39,7 @@ function add(): void {
   // The next free one; where no hour suits both zones, a day later for the user to change.
   const [free] = freeSlots({
     now: last, zone: zone.value, deviceZone: props.reply.deviceZone, minutes: minutes() / 60_000,
-    interviews: data.value?.interviews ?? [],
+    interviews: data.value?.interviews ?? [], refused: props.reply.request.proposed?.refused,
   });
   const start = last + 86_400_000;
   slots.value = [...slots.value, free ?? { start, end: start + minutes() }];

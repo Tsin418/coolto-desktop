@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { freeSlots } from "../src/reply/reply-slots.js";
 import { checkMailTime } from "../src/inbox-signals/mail-time-check.js";
 import { noticeDialog, NOW, ZONE } from "./support/notice-tracker.js";
 import { reading } from "./support/notice-slot-reading.js";
@@ -126,4 +127,36 @@ test("the assistant's own save says too that a pencilled-in time is not settled"
   }).open;
   assert.equal(check("云帆科技：面试暂定12月29日14:00，确认后再通知您。"), true);
   assert.equal(check("云帆科技：面试12月29日14:00，地点待定。"), undefined);
+});
+
+test("times that do not fit are not proposed back, nor those the employer called full", async () => {
+  const { notices, apply } = await noticeDialog();
+  await apply("云帆科技");
+  const view = await notices.check({
+    text: "云帆科技：您好，12月25日10:00的名额已满。面试还可以选 12月28日14:00、12月29日 16:00，您看哪个方便？",
+  });
+  assert.deepEqual(view.choose?.off, ["2026-12-25T10:00"]);
+  const at = (wall: string) => Date.parse(`${wall}+08:00`);
+  const refused = [...view.choose.off, ...view.choose.options.map((item) => item.at)]
+    .map((wall) => ({ start: at(wall), end: at(wall) + 3_600_000 }));
+  const slots = (avoid?: typeof refused) => freeSlots({
+    now: NOW, zone: ZONE, deviceZone: ZONE, minutes: 60, interviews: [], refused: avoid,
+  }).map((item) => new Date(item.start + 8 * 3_600_000).toISOString().slice(0, 16));
+  assert.deepEqual(slots(), ["2026-12-25T10:00", "2026-12-28T14:00", "2026-12-29T16:00"]);
+  assert.deepEqual(slots(refused), ["2026-12-25T14:00", "2026-12-28T16:00", "2026-12-29T10:00"]);
+});
+
+test("a new time to book after a cancellation says that the old interview is still written down", async () => {
+  const { notices, apply, interview } = await noticeDialog();
+  const saved = await apply("Contoso", "Designer", "interviewing");
+  const text = "Contoso: we had to cancel your interview on January 6. Please pick a new time: https://calendly.com/contoso/again";
+  const warnings = async () => {
+    const view = await notices.check({ text });
+    assert.ok(view.recognized && view.update);
+    assert.equal(view.choose?.unreadable, false);
+    return view.update.warnings.filter((item) => item.startsWith("原来那场面试"));
+  };
+  assert.equal((await warnings()).length, 0);
+  await interview(saved.id, "2027-01-06T18:00");
+  assert.equal((await warnings()).length, 1);
 });

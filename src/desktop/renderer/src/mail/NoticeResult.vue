@@ -56,6 +56,11 @@ const found = computed(() => props.view.recognized ? props.view : props.view.man
 const manual = computed(() => props.view.manual);
 /** A saved application to write to; one that is only typed in has nothing to reply from yet. */
 const canReply = computed(() => Boolean(props.choice) && props.choice !== NEW_APPLICATION);
+/** Where every offered time is in the list, a field to type one in only repeats it. */
+const typing = computed(() => {
+  const { choose } = props.view;
+  return !choose || Boolean(choose.link) || choose.unreadable || choose.spans.length > 0 || choose.options.length === 0;
+});
 const unnamed = computed(() => props.choice === NEW_APPLICATION && !(props.companyName.trim() && props.roleName.trim()));
 const stillToDo = computed(() => !props.choice ? "对照原文选好投递、填上时间，就能保存。"
   : unnamed.value ? "对照原文填上公司、岗位和时间，就能保存。" : "对照原文在下面填上时间，就能保存。");
@@ -91,7 +96,7 @@ const options = computed(() => [
     <p v-if="unnamed && !manual">{{ $t('填上公司和岗位名就能保存') }}</p>
     <NoticeSlotPick v-if="view.choose" :choose="view.choose" :picked="manualAt" :disabled="disabled" :can-reply="canReply"
       @pick="$emit('time', 'at', $event)" @reply="$emit('reply', $event)" />
-    <NoticeManualTime v-if="manual" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
+    <NoticeManualTime v-if="manual && typing" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
       @time="(field, value) => $emit('time', field, value)" />
     <template v-if="view.recognized">
     <NoticeRoundPick v-if="view.pick" :pick="view.pick" :value="round" :disabled="disabled" @pick="$emit('pick', $event)" />

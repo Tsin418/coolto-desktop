@@ -2,16 +2,15 @@
 import { ExternalLink } from "@lucide/vue";
 import { ref } from "vue";
 
-import type { InterviewRound, Reminder } from "@desktop/types";
-import { interviewClashes } from "../../../../tracker/interview-clash.js";
+import type { ApplicationRecord, InterviewRound, Reminder } from "@desktop/types";
 import type { TodayReminder } from "../../../../tracker/today-agenda.js";
-import { translateFormat } from "../i18n/locale";
+import { provideInterviewClashes } from "../tracker/interview-clash-warnings";
 import TodaySection from "./TodaySection.vue";
 import { jobName, timeLabel } from "./today-text";
 
 /** Interview times the user books on a page of the employer. The page opens only after a look at its address. */
 const props = defineProps<{
-  items: TodayReminder[]; interviews: readonly InterviewRound[]; busy: ReadonlySet<string>; now: number;
+  items: TodayReminder[]; interviews: readonly InterviewRound[]; applications: readonly ApplicationRecord[]; busy: ReadonlySet<string>; now: number;
 }>();
 const emit = defineEmits<{
   open: [applicationId: string]; finish: [reminder: Reminder]; openLink: [url: string];
@@ -21,6 +20,7 @@ const emit = defineEmits<{
 /** The row whose address is being asked about, or whose time is being filled in. */
 const step = ref<{ id: string; as: "link" | "time" }>();
 const at = ref("");
+const warnings = provideInterviewClashes(() => props.interviews, () => props.applications);
 
 function start(id: string, as: "link" | "time"): void {
   step.value = { id, as };
@@ -34,14 +34,7 @@ function siteOf(link: string): string {
   try { return new URL(link).hostname; } catch { return link; }
 }
 function clash(item: TodayReminder): string {
-  if (!at.value) return "";
-  const [found] = interviewClashes({
-    scheduledAt: new Date(at.value).toISOString(), applicationId: item.application.id,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  }, props.interviews);
-  return found?.interview.scheduledAt
-    ? translateFormat("和已记的面试时间很近（{time}）", { time: timeLabel(Date.parse(found.interview.scheduledAt), props.now) })
-    : "";
+  return at.value ? warnings.value({ scheduledAt: new Date(at.value).toISOString(), applicationId: item.application.id })[0] ?? "" : "";
 }
 function save(item: TodayReminder): void {
   if (!at.value) return;

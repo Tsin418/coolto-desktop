@@ -45,6 +45,8 @@ export interface NoticeChooseView {
   options: NoticeSlotOption[];
   /** The spans the employer named, when the options are hours taken from them. */
   spans: { from: string; to: string }[];
+  /** Times the message names as full or taken back. */
+  off: string[];
   link?: string;
   /** The last moment to book: a clock of this computer, or a day. */
   due?: string;

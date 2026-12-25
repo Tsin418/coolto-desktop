@@ -46,7 +46,6 @@ const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateF
     </ul>
     <p v-if="choose.options.some((option) => option.theirs)">{{ $t('时间按你的电脑显示。') }}</p>
     <p v-if="choose.unreadable">{{ $t('还有读不准的时间没有列出来，请对照原文。') }}</p>
-    <p v-if="chosen">{{ $t('可以先存成面试；对方确认前，时间可能会变。') }}</p>
     <div v-if="choose.options.length" class="slot-replies">
       <template v-if="canReply">
         <button v-if="chosen" type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-confirm"

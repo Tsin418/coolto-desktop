@@ -114,7 +114,7 @@ function go(): void {
           @open="(id, interview) => emit('openApplication', id, interview)"
           @prepare="(id, interview) => emit('prepareInterview', id, interview)"
           @join="join" @copy="copy" @mute="actions.mute" />
-        <TodayBooking :items="agenda.booking" :interviews="data!.detail.interviews" :busy="busy" :now="trackerNow"
+        <TodayBooking :items="agenda.booking" :interviews="data!.detail.interviews" :applications="data!.applications" :busy="busy" :now="trackerNow"
           @open="emit('openApplication', $event)" @finish="actions.finishReminder" @open-link="openLink"
           @book="(item, at) => actions.bookInterview(item, at, data!.detail.interviews)" />
         <TodayDeadlines :deadlines="agenda.deadlines" :jobs="agenda.jobs" :now="trackerNow" :muted="data!.muted" :busy="busy"

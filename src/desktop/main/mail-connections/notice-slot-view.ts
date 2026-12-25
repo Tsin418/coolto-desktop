@@ -48,7 +48,7 @@ export async function chooseView(offer: SlotOffer, input: {
   return {
     kind: offer.kind, options: [...offer.times, ...hours].sort((left, right) => left.instant - right.instant).slice(0, OPTIONS).map(option),
     spans: offer.windows.map((item) => ({ from: wall(item.instant), to: wall(item.until!) })),
-    ...offer.link ? { link: offer.link } : {}, ...offer.due ? { due: offer.due.dueAt } : {},
+    off: offer.off.map(wall), ...offer.link ? { link: offer.link } : {}, ...offer.due ? { due: offer.due.dueAt } : {},
     unreadable: offer.unreadable,
   };
 }

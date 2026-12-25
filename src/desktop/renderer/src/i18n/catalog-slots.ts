@@ -17,7 +17,7 @@ export const slotMessages: Record<string, string> = {
   "对方写的：{time}": "Written as {time}",
   "不冲突": "No clash",
   "还有读不准的时间没有列出来，请对照原文。": "Some times could not be read for sure and are not listed. Check the original.",
-  "可以先存成面试；对方确认前，时间可能会变。": "You can save it as an interview now; it may still change until they confirm.",
+  "原来那场面试还在记录里。约好新时间后，把旧的那场改成取消": "The old interview is still in your records. Once you have booked a new time, mark it as cancelled",
   "写确认回复": "Write a confirmation",
   "都不合适，改个时间": "None fits, suggest others",
   "记下这条投递后，才能在这里写回复。": "Save the application first to write a reply here.",
@@ -46,5 +46,4 @@ export const slotMessages: Record<string, string> = {
   "还有面试时间要你去选": "An interview time is waiting to be booked",
   "{company} 让你自己选面试时间。": "{company} asks you to book the interview time.",
   "去看看": "Show",
-  "和已记的面试时间很近（{time}）": "Close to an interview you saved ({time})",
 };

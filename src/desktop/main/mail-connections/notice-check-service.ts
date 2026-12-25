@@ -33,6 +33,7 @@ const NO_WAY_BACK = /^投递状态不能从/u;
 const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
 const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
 const CONVERTED = "原文写的是和格林尼治时间的时差，已换算成你电脑的时间，请核对";
+const STILL_THERE = "原来那场面试还在记录里。约好新时间后，把旧的那场改成取消";
 const COUNTED = {
   received: "截止时间是按收到消息的时间往后推算的，请对照原文核对",
   now: "不知道消息是什么时候收到的，截止时间从现在起算，请对照原文核对",
@@ -125,7 +126,9 @@ export class NoticeCheckService {
       const facts = summary.slice(1, -1).filter(({ value }) =>
         value !== view.interview?.timeQuote && value !== "scheduled");
       const stored = saved.find((item) => item.id === view.applicationId)?.offer;
-      const added = [
+      const kept = view.booking && reading.partial?.kind === "canceled" && application
+        && (await this.source.interviews.list(application.id)).some((item) => item.status === "scheduled" && Date.parse(item.scheduledAt ?? "") > now);
+      const added = [...kept ? [STILL_THERE] : [],
         ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : [],
         ...reading.about.estimated && view.deadline ? [COUNTED[reading.about.estimated]] : [], ...sentOn && !typed ? [SENT_DAY] : [],
         ...picked && view.interview ? [PICKED] : [], ...reading.about.converted && view.interview ? [CONVERTED] : [],
