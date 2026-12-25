@@ -43,6 +43,8 @@ export interface TodayJob {
   id: string;
   title: string;
   company: string | null;
+  /** Set without a company, to tell this job from others of the same name. */
+  hint?: string;
   createdAt: string;
   /** The last day to apply, `YYYY-MM-DD`, when the posting names one. */
   deadline: string | null;

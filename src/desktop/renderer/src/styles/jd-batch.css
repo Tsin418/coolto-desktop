@@ -53,3 +53,4 @@
 /* A pasted link: its job, or the address and why it was not read */
 .jd-link-text { min-width: 0; flex: 1; padding: 6px; overflow-wrap: anywhere; font-size: 12px; }
 .jd-link-text small { display: block; margin-top: 2px; color: var(--muted); }
+.jd-batch-row .jd-link-open { flex: none; width: auto; min-height: 30px; white-space: nowrap; }

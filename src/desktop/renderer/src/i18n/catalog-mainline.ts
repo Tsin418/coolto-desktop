@@ -18,6 +18,7 @@ import { replyMessages } from "./catalog-replies.js";
 import { pasteMessages } from "./catalog-paste.js";
 import { walkMessages } from "./catalog-walk.js";
 import { leftoverMessages } from "./catalog-leftovers.js";
+import { postingMessages } from "./catalog-postings.js";
 import { rescheduleMessages } from "./catalog-reschedule.js";
 import { smallFixesMessages } from "./catalog-small-fixes.js";
 import { noticeUndoMessages } from "./catalog-notice-undo.js";
@@ -44,6 +45,7 @@ export const mainlineMessages: Record<string, string> = {
   ...pasteMessages,
   ...walkMessages,
   ...leftoverMessages,
+  ...postingMessages,
   ...rescheduleMessages,
   ...smallFixesMessages,
   ...noticeUndoMessages,

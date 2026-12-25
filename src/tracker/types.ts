@@ -139,6 +139,8 @@ export interface ApplicationJdOption extends ApplicationReferenceOption {
   archived?: true;
   /** Tells the same role at two companies apart; absent when the job names no company. */
   company?: string;
+  /** Set without a company, to tell this job from others of the same name. */
+  hint?: string;
   savedAt?: string;
   url?: string;
   /** Only its company and title are known so far. */

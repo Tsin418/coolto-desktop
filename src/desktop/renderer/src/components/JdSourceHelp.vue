@@ -23,7 +23,7 @@ const props = defineProps<{
   /** A new job with nothing in it yet: say how to take one over from the user's own browser. */
   tip?: boolean;
 }>();
-const emit = defineEmits<{ read: [url: string]; choose: [index: number]; saved: []; done: []; opened: [] }>();
+const emit = defineEmits<{ read: [url: string]; choose: [index: number]; drop: [index: number]; saved: []; done: []; opened: [] }>();
 async function openInBrowser(url: string): Promise<void> {
   await openPresentedBrowser(desktopApi, { url });
   emit("opened");
@@ -45,7 +45,7 @@ const parts = computed(() => props.choices.filter((choice): choice is PostingPar
     </div>
     <JdBatchChoices v-if="links.length" :links="links" :reading="reading" @choose="emit('choose', $event)" @saved="emit('saved')" />
     <JdPartChoices v-else-if="parts.length" :parts="parts" :chosen="chosen" :reading="reading"
-      @choose="emit('choose', $event)" @saved="emit('saved')" @done="emit('done')" />
+      @choose="emit('choose', $event)" @drop="emit('drop', $event)" @saved="emit('saved')" @done="emit('done')" />
   </div>
   <BrowserCopyTip v-else-if="tip" />
 </template>

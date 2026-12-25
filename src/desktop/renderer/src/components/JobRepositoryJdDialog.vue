@@ -96,7 +96,7 @@ const missing = computed(() => [
 const valid = computed(() => !missing.value.length);
 /** A list of links is saved row by row; the fields of one job have no part in it. */
 const links = computed(() => props.jd ? [] : pastedLinks(form.value.rawText));
-const companyNote = computed(() => form.value.company.trim() ? undefined : "没有认出公司，建议填上，记录投递时要用。");
+const companyNote = computed(() => form.value.company.trim() ? undefined : "没认出公司：填上好区分，直接按回车可跳过。");
 
 // The pressed button is disabled while saving and loses the focus, so each answer places it anew.
 // A duplicate is asked about in the same dialog: a second Enter must not save it.
@@ -178,13 +178,15 @@ function closeFromOutside(): void {
           :tip="!jd && !form.rawText.trim()"
           @read="fillFrom(source.read($event))"
           @choose="fillFrom(source.choose($event))"
+          @drop="fillFrom(source.drop($event))"
           @saved="emit('listed')"
           @done="emit('close')"
           @opened="leaveForBrowser"
         />
         <div v-if="!links.length" class="tracker-form-grid jd-form-grid">
           <label><span>{{ $t('岗位名称') }} *</span><input ref="titleInput" v-model="form.title" maxlength="300" required @input="onInput('title')" /></label>
-          <label><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300" @input="onInput('company')" /></label>
+          <label :class="{ 'jd-field-missing': valid && companyNote }"><span>{{ $t('公司') }}</span><input ref="companyInput" v-model="form.company" maxlength="300"
+            :placeholder="valid && companyNote ? $t('没认出公司，可以填上') : undefined" @input="onInput('company')" /></label>
           <label><span>{{ $t('地点') }}</span><input v-model="form.location" maxlength="300" @input="onInput('location')" /></label>
           <label><span>{{ $t('岗位链接') }}</span><input ref="linkInput" v-model="form.sourceUrl" inputmode="url" maxlength="4096" placeholder="https://" @input="onInput('sourceUrl')" /></label>
         </div>

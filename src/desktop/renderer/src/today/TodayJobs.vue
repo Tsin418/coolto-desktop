@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import AddCompanyButton from "../components/AddCompanyButton.vue";
 import type { TodayDeadline, TodayJob } from "../../../../tracker/today-agenda.js";
 import TodaySection from "./TodaySection.vue";
 import { dayLabel } from "./today-text";
@@ -30,8 +31,10 @@ const queue = computed(() => [...due.value, ...props.jobs.map(({ id }) => id)]);
     <li v-for="job in jobs.slice(0, SHOWN)" :key="job.id" class="today-row">
       <div class="today-copy"><strong>{{ job.title }}</strong>
         <p><span v-if="job.company">{{ job.company }}</span>
+          <span v-else-if="job.hint">{{ job.hint }}</span>
           <span>{{ reasons?.get(job.id) ?? $tf('{day}存下', { day: dayLabel(Date.parse(job.createdAt), now) }) }}</span></p></div>
       <div class="today-actions">
+        <AddCompanyButton v-if="!job.company" :jd-id="job.id" :title="job.title" />
         <button type="button" class="small-secondary-button" @click="$emit('apply', job.id)">{{ $t('去投递') }}</button></div>
     </li>
     <template #more>

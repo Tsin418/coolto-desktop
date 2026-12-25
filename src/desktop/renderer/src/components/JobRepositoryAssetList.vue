@@ -7,6 +7,7 @@ import type {
   JobRepositoryJd,
   JobRepositoryResume,
 } from "@desktop/types";
+import { jobHint } from "../../../../jd/job-hint";
 import { MAX_DELIVERY_RESUME_FILES } from "../../../../delivery-resume-files/limits";
 import { STATUS_LABELS } from "../tracker/application-labels";
 import {
@@ -80,7 +81,8 @@ defineEmits<{
       <component :is="!picked ? BriefcaseBusiness : picked.has(jd.id) ? SquareCheck : Square" :size="17" aria-hidden="true" />
       <span class="repository-asset-copy">
         <strong>{{ jd.title }}</strong>
-        <small v-if="jobSubtitle(jd)">{{ jobSubtitle(jd) }}</small>
+        <small v-if="!jd.company?.trim()">{{ [$t('没写公司'), jobHint(jd)].filter(Boolean).join(' · ') }}</small>
+        <small v-else-if="jobSubtitle(jd)">{{ jobSubtitle(jd) }}</small>
         <small v-if="reasons?.has(jd.id)" class="repository-row-reason">{{ reasons.get(jd.id) }}</small>
         <span class="repository-row-facts">
           <span>{{ $tf('{count} 份关联简历', { count: relatedResumeCount(jd) }) }}</span>

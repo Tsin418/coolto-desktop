@@ -17,6 +17,8 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const links = ref<JobPageLink[]>([]);
   const parts = ref<PostingPart[]>([]);
   const chosen = ref<number>();
+  /** The user took a job out of the list, which then stays up even with one left. */
+  const trimmed = ref(false);
   /** What a page or a part filled in, as opposed to what the user typed. */
   const filled = new Set<JdFormField>();
   /** The address of the page whose text is in the form. */
@@ -29,7 +31,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     else if (failedLink.value && !now) notice.value = failedLink.value = undefined;
   });
   const found = computed(() => enabled && !parts.value.length ? splitPostings(form.value.rawText) : parts.value);
-  const choices = computed(() => links.value.length ? links.value : found.value.length > 1 ? found.value : []);
+  const choices = computed(() => links.value.length ? links.value : found.value.length > 1 || trimmed.value ? found.value : []);
   const shownNotice = computed(() => {
     if (notice.value || links.value.length || !found.value.length) return notice.value;
     const title = chosen.value === undefined ? undefined : found.value[chosen.value]?.title;
@@ -85,6 +87,17 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     fill(jdFormOfPart(part, part.sourceUrl ?? ""));
   }
 
+  /** Takes one job out of what was recognized; the last one stays. */
+  async function drop(index: number): Promise<void> {
+    const left = found.value.filter((_part, at) => at !== index);
+    if (!left.length) return;
+    parts.value = left;
+    trimmed.value = true;
+    // A form that still holds the whole text, or the job taken out, would save it after all.
+    if (left.length === 1 || chosen.value === index) await choose(0);
+    else if (chosen.value !== undefined && chosen.value > index) chosen.value -= 1;
+  }
+
   /** The jobs that remain after a save, with the next one already in the form. */
   function resume(rest: PostingPart[]): void {
     parts.value = rest;
@@ -99,6 +112,7 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     notice.value = failedLink.value = chosen.value = undefined;
     links.value = [];
     parts.value = [];
+    trimmed.value = false;
   }
 
   const rest = computed(() => chosen.value === undefined ? [] : parts.value.filter((_part, index) => index !== chosen.value));
@@ -107,5 +121,5 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
   const kind = (pasted: boolean): "imported" | "pasted" | undefined =>
     readFrom && form.value.sourceUrl === readFrom ? "imported" : pasted ? "pasted" : undefined;
 
-  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, resume, forget };
+  return { kind, reading, notice: shownNotice, failedLink, browserHelps, link, choices, chosen, rest, read, choose, drop, resume, forget };
 }

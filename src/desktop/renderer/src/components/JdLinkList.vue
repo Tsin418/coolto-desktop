@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /** Several pasted links: what was read from each, and which of them to keep. */
-import { Link2 } from "@lucide/vue";
+import { Globe, Link2 } from "@lucide/vue";
 
 import { MAX_PASTED_LINKS } from "../../../../jd/page/link-list";
+import { openPresentedBrowser } from "../browser/open-presented-browser";
 import { useJdLinks, type LinkRow } from "../job-assets/use-jd-links";
+import { desktopApi } from "../lib/desktop-api";
 
 const props = defineProps<{ links: readonly string[] }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -25,6 +27,10 @@ const STATES: Partial<Record<LinkRow["state"], string>> = { reading: "正在读�
         <span class="jd-link-text" :title="row.url">{{ nameOf(row) }}<small v-if="row.reason">{{ row.reason }}</small></span>
         <span v-if="STATES[row.state]" class="jd-batch-state">{{ $t(STATES[row.state]!) }}</span>
         <span v-else-if="row.reason" class="jd-batch-state failed">{{ row.state === 'unread' ? $t('没读成') : $t('没有存上') }}</span>
+        <button v-if="row.state === 'unread'" class="secondary-button icon-label jd-link-open" type="button" data-testid="open-link"
+          :aria-label="$tf('在内置浏览器打开 {url}', { url: row.url })" @click="openPresentedBrowser(desktopApi, { url: row.url })">
+          <Globe :size="14" aria-hidden="true" />{{ $t('在内置浏览器打开') }}
+        </button>
       </li>
     </ul>
     <div class="jd-batch-actions">

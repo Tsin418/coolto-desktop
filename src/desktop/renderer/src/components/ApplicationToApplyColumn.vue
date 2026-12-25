@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 
 import type { ApplicationJdOption } from "@desktop/types";
 import { shortDate } from "../lib/short-date";
+import AddCompanyButton from "./AddCompanyButton.vue";
 
 const props = defineProps<{ jobs: ApplicationJdOption[] }>();
 defineEmits<{
@@ -42,6 +43,7 @@ const left = computed(() => props.jobs.length - shown.value.length);
             <span>
               <strong>{{ job.company || job.title }}</strong>
               <span v-if="job.company">{{ job.title }}</span>
+              <span v-else-if="job.hint">{{ job.hint }}</span>
             </span>
           </span>
           <span v-if="job.savedAt || job.withoutText" class="tracker-card-meta">
@@ -54,6 +56,7 @@ const left = computed(() => props.jobs.length - shown.value.length);
             :aria-label="$tf('去投递“{job}”', { job: job.title })" @click="$emit('apply', job.id)">{{ $t('去投递') }}</button>
           <button type="button"
             :aria-label="$tf('记录“{job}”的投递', { job: job.title })" @click="$emit('record', job)">{{ $t('记录投递') }}</button>
+          <AddCompanyButton v-if="!job.company" :jd-id="job.id" :title="job.title" />
         </footer>
       </article>
       <button v-if="left > 0" class="tracker-column-more" type="button" @click="limit += CARDS">

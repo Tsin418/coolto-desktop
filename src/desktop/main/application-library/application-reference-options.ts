@@ -1,3 +1,4 @@
+import { jobHint } from "../../../jd/job-hint.js";
 import type { DeliveryResumeFile } from "../../../delivery-resume-files/types.js";
 import type { ApplicationReferenceOption, ApplicationReferenceOptions } from "../../../tracker/types.js";
 import type { LocalSyncStore } from "../sync/local-sync-store.js";
@@ -19,7 +20,7 @@ export async function applicationReferenceOptions(
   return {
     jds: jds.map(({ id, title, payload }) => ({
       // An archived job is put away; an archived Resume may well be the one that was sent.
-      id, title, ...company(payload), ...(payload.status === "archived" ? { archived: true as const } : {}),
+      id, title, ...company(payload), ...hint(title, payload), ...(payload.status === "archived" ? { archived: true as const } : {}),
       ...optionalText("savedAt", payload.createdAt), ...optionalText("url", payload.sourceUrl),
       ...(typeof payload.rawText === "string" && !payload.rawText.trim() ? { withoutText: true as const } : {}),
     })),
@@ -37,6 +38,11 @@ export function textOf(value: unknown): string {
 
 export function company(payload: LocalEntity["payload"] | undefined): { company?: string } {
   return optionalText("company", payload?.company);
+}
+
+function hint(title: string, payload: LocalEntity["payload"]): { hint?: string } {
+  return company(payload).company ? {} : optionalText("hint",
+    jobHint({ title, location: textOf(payload.location), rawText: textOf(payload.rawText) }));
 }
 
 interface TitledAsset extends ApplicationReferenceOption { payload: LocalEntity["payload"] }

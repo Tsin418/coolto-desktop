@@ -43,7 +43,7 @@ function coreOf(name: string): string {
 }
 
 function agreed(names: readonly string[]): string | undefined {
-  const shortest = names.toSorted((left, right) => left.length - right.length)[0]!;
+  const shortest = [...names].sort((left, right) => left.length - right.length)[0]!;
   return names.every((name) => name.includes(coreOf(shortest))) ? shortest : undefined;
 }
 

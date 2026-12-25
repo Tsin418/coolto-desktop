@@ -47,7 +47,7 @@ export const jobMessages: Record<string, string> = {
   "接着填写最后一个岗位“{title}”。": "The last job from this text: “{title}”.",
   "岗位描述": "Job description",
   "还缺：{fields}": "Still missing: {fields}",
-  "没有认出公司，建议填上，记录投递时要用。": "No company was recognised. Add it; recording the application needs it.",
+  "没认出公司：填上好区分，直接按回车可跳过。": "No company found. Add it to tell jobs apart, or press Enter to skip.",
   "岗位名称": "Job title",
   "职责和必备要求（每行一条）": "Duties and must-haves (one per line)",
   "加分项（每行一条）": "Nice to have (one per line)",

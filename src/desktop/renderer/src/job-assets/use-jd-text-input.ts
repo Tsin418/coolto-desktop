@@ -62,7 +62,7 @@ export function useJdTextInput(options: {
     await action;
     await nextTick();
     if (source.choices.value.length && source.chosen.value === undefined) return;
-    if (form.value.rawText.trim()) (form.value.title.trim() ? options.saveButton : options.titleInput).value?.focus();
+    if (form.value.rawText.trim()) await focusNext();
   }
 
   /** After a whole posting is pasted, the cursor waits in the first name the text did not state. */
