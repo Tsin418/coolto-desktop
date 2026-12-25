@@ -28,6 +28,7 @@ const fileError = ref<string>();
 const done = ref<NoticeSaveResult>();
 const connecting = ref(false);
 const picker = useTemplateRef<HTMLInputElement>("picker");
+const problem = useTemplateRef<HTMLElement>("problem");
 const focus = useLoopDialogFocus(leave);
 const check = useNoticeCheck(props.api, notice);
 const { view, error, ready, saving } = check;
@@ -39,6 +40,12 @@ onMounted(() => { if (props.found) notice.value = props.found.text; });
 
 // These appear together with their text, which a screen reader often does not read by itself.
 watch(recognized, (now) => { if (now) announce(translate("认出了下面的内容，请对照原文核对。")); });
+// With interviews to choose from, the reason would stand below what is on the screen.
+watch(error, async (now) => {
+  if (!now) return;
+  await nextTick();
+  problem.value?.scrollIntoView?.({ block: "center" });
+});
 watch(done, (now) => {
   if (now) announce(translateFormat("已更新“{company} · {role}”", { company: now.companyName, role: now.roleName }));
 });
@@ -145,7 +152,8 @@ function pick(event: Event): void {
         <NoticePicture :name="pictures.picture.value?.name" :reading="pictures.reading.value" :read="pictures.read.value"
           :error="pictures.error.value" @recognize="recognizePicture" @clear="removePicture" />
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
-          :role-name="check.roleName.value" :disabled="saving" v-model:offer="check.offer.value" @choose="check.choose" @rename="check.rename" />
+          :role-name="check.roleName.value" :round="check.round.value" :disabled="saving" v-model:offer="check.offer.value"
+          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
         <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"
@@ -154,7 +162,7 @@ function pick(event: Event): void {
           data-testid="mail-update-file" @change="pick" />
         <p v-if="notice.trim()" class="loop-field-note">{{ $t('交给助手时，内容会发送给你设置的 AI 接口。可以先删掉不想发送的部分。') }}</p>
       </div>
-      <p v-if="fileError || error" class="form-error" role="alert">{{ fileError || error }}</p>
+      <p v-if="fileError || error" ref="problem" class="form-error" role="alert">{{ fileError || error }}</p>
       <footer class="dialog-actions loop-dialog-actions">
         <button class="secondary-button" type="button" @click="emit('close')">{{ $t('取消') }}</button>
         <button v-if="recognized" class="secondary-button" type="button" :disabled="saving" @click="emit('submit', notice.trim())">

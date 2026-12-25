@@ -1,11 +1,13 @@
 import type { InterviewType } from "../tracker/child-types.js";
+import { blankHowTo } from "./notice-how-to.js";
+import { simplified } from "./simplified-text.js";
 
 /** What a notice says, told from fixed phrases. Null when nothing, or more than one thing, fits. */
 export type NoticeKind =
   | "rejected" | "offer" | "canceled" | "changed" | "invited" | "assessment" | "confirmed" | "screening";
 
 /** "如需改期请联系我们" is an offer of help, no news; "周五下午有空来面试吗" is no appointment yet. */
-const CONDITION = /[吗嘛么]$|有空|方便(?:的|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
+const CONDITION = /[吗嘛么]$|有空|方便(?:的|时|吗|面试|参加|过来)|哪天|什么时候|\bare you (?:available|free)\b|如果|如需|如有|如您|如无|如未|如不|如遇|如因|如面试|(?:如|若)(?:推迟|改期|延期|提前|取消)|假如|倘若|若您?|万一|否则|是否|\b(?:if|should you|in case|unless|whether)\b/iu;
 /** Events an applicant can visit; "现场面试" in their text is no invitation of the user. */
 const EVENT = /宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
 /** Takes back something said before, which nobody can tell from this text alone. */
@@ -21,7 +23,7 @@ const PAST = new RegExp([
   "\\b(?:have|has) (?:passed|completed)\\b|\\bthank(?:s| you) for (?:interviewing|attending|meeting|speaking|joining|coming)\\b",
 ].join("|"), "iu");
 
-const INTERVIEW = /面试|初试|复试|面谈|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
+const INTERVIEW = /面试(?!官)|初试|复试|面谈|[一二三四终群初]面(?!试|之|积|议|向|对|板|包|部|料)|\binterview(?:s|ing)?\b/iu;
 const TEST = /笔试|测评|机考|在线(?:考试|编程|测试)|\b(?:online|coding|skills?) (?:assessment|test|challenge)\b|\bassessment\b/iu;
 export const AI_INTERVIEW = /AI\s*(?:视频)?(?:面试|初面|面)|智能面试|\bAI(?:-based)? interview\b/iu;
 const REJECTED = new RegExp([
@@ -49,46 +51,59 @@ const WITHDRAWN = new RegExp([
 const WITHDRAW_RULE = /有权|保留|可能|可以|视为|自动|资格|逾期|过期|超时|未(?:按|在|能|及时|回复|确认|提供|通过|如实)|不实|虚假|造假|情形|\b(?:may|reserve|right|expire\w*)\b/iu;
 const CANCELED = new RegExp([
   "(?:面试|笔试|测评|初试|复试|[一二三四终群]面).{0,16}取消|取消.{0,16}(?:面试|笔试|测评|初试|复试|[一二三四终群]面)",
-  "\\binterview\\b.{0,60}\\bcancell?ed\\b|\\bcancel(?:l?ed|ling)?\\b.{0,40}\\binterview\\b",
+  "\\b(?:interview|event|meeting|appointment|booking)\\b.{0,60}\\bcancell?ed\\b|\\bcancel(?:l?ed|ling)?\\b.{0,40}\\binterview\\b",
 ].join("|"), "iu");
 /** "迟到视为取消面试" is a rule of the house. */
-const CANCEL_RULE = /视为|自动取消|资格|迟到|逾期|缺席|缺考|作弊|\b(?:late|no-show|automatically)\b/iu;
-const TIME_AHEAD = "(?:了)?\\s*[（(]?(?:\\d(?!\\d*号楼)|[今明]|大?后天|[本这下]*个?(?:周|星期|礼拜)[一二三四五六日天末]|上午|下午|中午|晚上|早上|[一二三四五六七八九十]+\\s*[月日号点])";
+const CANCEL_RULE = /视为|过时|过期|超时|自动取消|资格|迟到|逾期|缺席|缺考|作弊|\b(?:late|no-show|automatically)\b/iu;
+const TIME_AHEAD = "(?:了)?\\s*[:：]?\\s*[（(]?(?:\\d(?!\\d*\\s*(?:号?楼|层|室|栋|座|分钟|个?小时))|[今明]|大?后天|次日|翌日|第二天|隔天|[本这下]*个?(?:周|星期|礼拜)[一二三四五六日天末]|上午|下午|中午|晚上|早上|[一二三四五六七八九十]+\\s*[月日号点])";
 /** A new time. "提前到场" and "形式改为线上" name none. */
 const CHANGED = new RegExp([
-  `(?:改|更改|修改|调整|变更|提前|推迟|延期|延后|顺延)(?:为|到|至|成|在)${TIME_AHEAD}`,
-  "(?<![不无勿]|不[可能得予再会]|无法)(?:改期|推迟|延期|延后|顺延)",
-  "\\bre-?schedul(?:e|ed|ing)\\b|\\bpostponed\\b|\\bmoved to\\b",
+  `(?:改|更改|修改|调整|变更|调|挪|推|提前|推迟|延期|延后|顺延)(?:为|到|至|成|在)${TIME_AHEAD}`,
+  "(?<![不无勿]|不[可能得予再会]|无法)(?:改期|改约|推迟|延期|延后|顺延)",
+  "\\bre-?schedul(?:e|ed|ing)\\b|\\bpostponed\\b|\\bmoved (?:to|from|back|up|earlier|later)\\b|\\bpushed back\\b|\\bbrought forward\\b",
 ].join("|"), "iu");
 /** Something else about an interview is new, which the saved one would not show. */
-const CHANGED_OTHERWISE = /改(?:为|到|至|成|在)|(?:调整|变更)(?:为|到|至)/u;
+const CHANGED_OTHERWISE = /(?:改(?:为|到|至|成|在)|(?:调整|变更)(?:为|到|至))(?!\s*\d+\s*(?:分钟|个?小时))/u;
 const CONFIRMED = new RegExp([
   "(?:已|成功)(?:经|成功)?(?:收到|接收|投递)|投递成功|感谢您?(?:的)?(?:投递|应聘|申请)",
   "\\b(?:received your application|thank(?:s| you) for (?:applying|your application)|application (?:has been |was )?(?:received|submitted))\\b",
 ].join("|"), "iu");
 const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处于).{0,6}(?:筛选|评估|审核)|(?<![未没不]|[未没不]能)通过.{0,6}(?:简历)?(?:初筛|筛选|评估)|\bunder review\b|\breviewing your application\b/iu;
 
-export interface NoticeSentence { text: string; condition: boolean; past: boolean }
+/** "…，如有疑问请联系HR" behind the news makes no condition of it, and "如需改期" there no change. */
+const HELP = /[，,]\s*(?:如|若)(?:果)?[您你]?[^，,]{0,24}(?:问题|疑问|疑义|不便|改期|改约|调整|变动|冲突|帮助|咨询|特殊情况|不能|无法)[^，,]*[，,]?[^，,]*(?:联系|联络|致电|来电|咨询|回复|告知|沟通|拨打)[^，,]*$/u;
+/** `plain`: in simplified characters, to match; `text` is as written, to quote. */
+export interface NoticeSentence { text: string; plain: string; condition: boolean; past: boolean }
 
 /** The sentences of a notice; a comma stays inside its sentence. */
 export function noticeSentences(text: string): NoticeSentence[] {
   return text.split(/[。！？!?；;\n]+|\.(?=\s)/u).map((item) => item.trim()).filter(Boolean)
-    .map((item) => ({ text: item, condition: CONDITION.test(item), past: PAST.test(item) }));
+    .map((item) => {
+      const whole = simplified(item).replace(HELP, "");
+      const plain = blankHowTo(whole);
+      return { text: item, plain, condition: CONDITION.test(whole), past: PAST.test(plain) };
+    });
 }
 
-/** `timed`: the notice names a time for something that takes place. */
-export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean): NoticeKind | null {
-  const facts = sentences.filter((item) => !item.condition).map((item) => item.text);
+/** `timed`: the notice names a time for something that takes place; `moved`: an old and a new one. */
+export function noticeKind(sentences: readonly NoticeSentence[], timed: boolean, moved = false): NoticeKind | null {
+  const facts = sentences.filter((item) => !item.condition).map((item) => item.plain);
   const says = (pattern: RegExp): boolean => facts.some((item) => pattern.test(item));
   if (says(EVENT) || says(TAKEN_BACK) || says(NOT_THE_USER) || facts.some(withdraws)) return null;
   // "笔试已通过，邀请您参加面试": only what lies ahead tells which of the two it is.
   const ahead = sentences.filter((item) => !item.condition).flatMap((item) =>
-    item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
-  const [interview, test] = [INTERVIEW.test(ahead), TEST.test(ahead)];
+    item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  // "抱歉，周二面试官没有时间" invites to nothing, but an interviewer beside an old and a new time does tell.
+  const [interview, test] = [INTERVIEW.test(ahead) || moved && /面试官[^，,\n]{0,8}(?:出差|有事|请假|冲突|没|行程|临时|会议|时间)/u.test(ahead), TEST.test(ahead)];
   const answers = ([["rejected", refuses], ["offer", offers], ["canceled", cancels]] as const)
     .filter(([, tells]) => facts.some(tells)).map(([kind]) => kind);
   if (answers.length > 1) return null;
-  if (answers[0] === "canceled") return timed && says(CHANGED) ? null : "canceled";
+  if (answers[0] === "canceled") {
+    if (moved) return "changed";
+    // Another event is off, or "邀请您参加面试，原定的笔试取消": the interview takes place.
+    if (!interview && !test) return null;
+    return timed && says(CHANGED) || interview && test ? null : "canceled";
+  }
   if (answers[0]) return timed ? null : answers[0];
   if (interview || test) {
     if (interview && test) return null;
@@ -117,8 +132,11 @@ function offers(sentence: string): boolean {
     clauses(sentence).some((item) => OFFER.test(item) && !NO_OFFER_YET.test(item)));
 }
 
+/** "18:00前未回复，面试取消" is a rule as well, unless it says that it has happened. */
+const UNANSWERED = /(?:未|没有?|不)(?:及时|按时|能)?(?:回复|确认|操作|登录|完成|参加)/u;
+
 function cancels(sentence: string): boolean {
-  return CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
+  return !(UNANSWERED.test(sentence) && !/已(?:经|被|自动)*取消/u.test(sentence)) && CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
 }
 
 const TYPES: readonly [InterviewType, RegExp][] = [
@@ -135,7 +153,7 @@ const TYPES: readonly [InterviewType, RegExp][] = [
 
 /** The kind of talk, by the words of the notice; the first in the list wins over how it is held. */
 export function noticeInterviewType(sentences: readonly NoticeSentence[]): InterviewType {
-  const text = sentences.flatMap((item) => item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   return TYPES.find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
 }
 
@@ -148,6 +166,6 @@ const ROUNDS: readonly [number, RegExp][] = [
 
 /** The rounds a notice names. */
 export function noticeRounds(sentences: readonly NoticeSentence[]): number[] {
-  const text = sentences.flatMap((item) => item.text.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
+  const text = sentences.flatMap((item) => item.plain.split(/[，,]/u)).filter((item) => !PAST.test(item)).join("\n");
   return ROUNDS.filter(([, pattern]) => pattern.test(text)).map(([round]) => round);
 }

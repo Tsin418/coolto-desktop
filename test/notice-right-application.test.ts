@@ -62,7 +62,7 @@ test("a notice about one round never moves or cancels another", async () => {
   const one = await interview(saved.id, "2026-12-25T14:00", 1);
   for (const text of ["【云海科技】二面改到12月30日14:00", "【云海科技】原定12月30日的面试取消，抱歉", "【云海科技】二面取消，抱歉"]) {
     const view = seen(await notices.check({ text }));
-    assert.deepEqual([view.update, /对不上/u.test(view.problem!)], [null, true], text);
+    assert.deepEqual([view.update, Boolean(view.pick)], [null, true], text);
   }
   const added = seen(await notices.check({ text: "【云海科技】邀请您参加二面，时间12月30日14:00，请提前到达公司前台登记" }));
   await notices.save(added.update!.id);

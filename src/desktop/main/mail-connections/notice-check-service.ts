@@ -8,7 +8,7 @@ import { savedApplications } from "../../../inbox-signals/saved-applications.js"
 import type { TrackerReferences } from "../../../inbox-signals/tracker-references.js";
 import { isTerminalApplicationStatus } from "../../../tracker/application-status.js";
 import { localDay } from "../../../tracker/deadlines.js";
-import type { ApplicationStatusEvent } from "../../../tracker/child-types.js";
+import type { ApplicationStatusEvent, InterviewRound } from "../../../tracker/child-types.js";
 import { emptyOffer, type ApplicationOffer } from "../../../tracker/offer.js";
 import type { ApplicationRecord } from "../../../tracker/types.js";
 import type {
@@ -21,11 +21,14 @@ import type { ApplicationTrackerDetailService } from "../tracker/application-tra
 import { noticeApplicationWriter } from "./notice-application-writer.js";
 import { alreadyRecorded } from "./notice-known.js";
 import { MailTrackerUpdateService, type MailTrackerUpdateSource } from "./mail-tracker-update-service.js";
-import { asNewInterview, updateForRounds } from "./notice-round.js";
+import { asNewInterview, updateForRounds, type RoundContext, type RoundPlan } from "./notice-round.js";
+import { roundChoices } from "./notice-round-choices.js";
 
 /** Refusals the user can judge. Any other says that the notice may be read in another way. */
 const FOR_THE_USER = /^(?:「投递与面试」里|这条投递已结束|这条投递已经拿到 Offer|原文里的截止时间)/u;
 const NO_WAY_BACK = /^投递状态不能从/u;
+const COMPUTED = "新时间是按记录里原来的时间推算的，请对照原文核对";
+const CHANGED_LATELY = "这场面试刚改过。如果就是按这条通知改的，请不要再保存一次";
 
 /**
  * Reads a pasted notice on this computer and saves it once the user has checked it in the dialog. No
@@ -41,7 +44,7 @@ export class NoticeCheckService {
   }) {}
 
   /** `receivedAt`: the text is a mail found in a mailbox, which may be one that was checked before. */
-  public async check({ text, target: chosen }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
+  public async check({ text, target: chosen, round }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
     this.#latest = undefined;
     const run = ++this.#checks;
     const reading = readNotice(text, {
@@ -66,9 +69,10 @@ export class NoticeCheckService {
     })) return { ...base, update: null, problem: null, known: true };
     const service = new MailTrackerUpdateService({ ...this.source, userTexts: () => [text], pasted: true });
     try {
-      const input = await this.#inputFor(reading, target, service.references);
+      const { input, plan } = await this.#inputFor(reading, target, service.references, round, receivedAt);
+      const pick = plan.pick ? { pick: roundChoices(plan.pick, reading, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
-      if (!input) return { ...base, update: null, problem: "通知和已经保存的面试对不上，请交给助手确认是哪一场" };
+      if (!input) return { ...base, ...pick, update: null, problem: plan.problem ?? null };
       const terms = reading.update.change === "offer"
         ? readOfferTerms(text, localDay((this.source.now ?? Date.now)())) : undefined;
       const view = await service.prepare(input, true, Boolean(terms && Object.keys(terms).length));
@@ -80,7 +84,8 @@ export class NoticeCheckService {
         value !== view.interview?.timeQuote && value !== "scheduled");
       const stored = saved.find((item) => item.id === view.applicationId)?.offer;
       return {
-        ...base, update: { id: view.id, facts, warnings: warnings ?? [] }, problem: null,
+        ...base, ...pick, problem: null,
+        update: { id: view.id, facts, warnings: [...warnings ?? [], ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : []] },
         ...terms ? { offer: offerFields(stored ?? emptyOffer(), terms, view.deadline?.dueAt) } : {},
       };
     } catch (cause) {
@@ -96,19 +101,32 @@ export class NoticeCheckService {
     return { applicationId: applicationId!, companyName, roleName };
   }
 
-  /** Null when the notice could mean more than one of the saved rounds. */
+  /** No input while the user has to say which saved round it is, or when no time can be told. */
   async #inputFor(
     { update: read, about }: NoticeReading, target: NoticeTarget, references: TrackerReferences,
-  ): Promise<MailUpdateInput | null> {
+    chosen: string | undefined, receivedAt: string | undefined,
+  ): Promise<{ input: MailUpdateInput | null; plan: RoundPlan }> {
     const update = read!;
-    if (!("applicationId" in target)) return { ...asNewInterview(update), newApplication: target };
+    if (!("applicationId" in target)) {
+      const plan: RoundPlan = update.change === "interview_changed"
+        ? updateForRounds(update, this.#context(about, [], references, chosen, receivedAt)) : { update };
+      return { input: plan.update && { ...plan.update, newApplication: target }, plan };
+    }
     const rounds = await this.source.interviews.list(target.applicationId);
     const { status } = await this.source.applications.getApplication(target.applicationId);
     // A test in the middle of the interviews is a task, no step back.
     const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
-    const value = testLater ? { ...update, change: "deadline_only" as const }
-      : updateForRounds(update, about, rounds, references, this.source.deviceZone);
-    return value && { ...value, applicationRef: references.application(target.applicationId) };
+    const plan: RoundPlan = testLater ? { update: { ...update, change: "deadline_only" as const } }
+      : updateForRounds(update, this.#context(about, rounds, references, chosen, receivedAt));
+    return { input: plan.update && { ...plan.update, applicationRef: references.application(target.applicationId) }, plan };
+  }
+
+  #context(
+    about: NoticeReading["about"], rounds: readonly InterviewRound[], references: TrackerReferences,
+    chosen: string | undefined, receivedAt: string | undefined,
+  ): RoundContext {
+    const now = (this.source.now ?? Date.now)();
+    return { about, rounds, references, deviceZone: this.source.deviceZone, now, chosen, receivedAt };
   }
 }
 
