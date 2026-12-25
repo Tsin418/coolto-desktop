@@ -71,11 +71,11 @@ export async function importRecords(
 async function create(
   record: SheetRecord, ports: SheetImportPorts, timezone: string, now: number, run: { started: string; created: readonly ImportedApplication[] },
 ): Promise<{ id: string; jdId: string | null; newJob: string | undefined }> {
-  const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode, status, interview, note } = record;
+  const { companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode, status, interview, note, offer } = record;
   const proposal = await ports.applications.prepareCreate({
     companyName, roleName, appliedAt, deliveryMethod, targetUrl, contact, referralCode,
     source: "other", pendingConfirmation: false,
-    history: { status, note, interview: interview && {
+    history: { status, note, ...(offer ? { offer } : {}), interview: interview && {
       roundNumber: interview.round, interviewType: interview.type, scheduledAt: interview.at, timezone,
       status: Date.parse(interview.at) >= now ? (status === "rejected" ? "canceled" : "scheduled") : "completed",
     } },

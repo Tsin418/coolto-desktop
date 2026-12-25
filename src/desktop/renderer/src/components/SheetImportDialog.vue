@@ -13,7 +13,7 @@ import SheetRecentImports from "./SheetRecentImports.vue";
 const props = defineProps<{ applications: readonly ApplicationRecord[] }>();
 const emit = defineEmits<{ close: [] }>();
 const preview = useSheetPreview(() => props.applications);
-const { chosen, error, loaded } = preview;
+const { chosen, error, gaps, loaded } = preview;
 const text = ref("");
 const picker = useTemplateRef<HTMLInputElement>("picker");
 useEscapeLayer(() => true, () => emit("close"), { dialog: true });
@@ -51,6 +51,9 @@ function confirm(): void {
       </template>
       <SheetImportPreview v-else :preview="preview" />
       <p v-if="error" class="tracker-dialog-error" role="alert">{{ error }}</p>
+      <div v-if="loaded && gaps.length" class="sheet-gaps" role="status" data-testid="sheet-gaps">
+        <p v-for="gap in gaps" :key="gap">{{ gap }}</p>
+      </div>
       <div class="dialog-actions">
         <button v-if="!loaded" class="secondary-button icon-label sheet-pick" type="button" @click="picker?.click()">
           <FileUp :size="14" aria-hidden="true" />{{ $t('选文件（.csv 或 .xlsx）') }}

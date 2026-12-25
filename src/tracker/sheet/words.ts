@@ -9,6 +9,8 @@ export interface SheetStatus {
   notApplied?: true;
   /** The word says more than the status does, so it is kept as written. */
   detail?: true;
+  /** The user gave it up; no status says that. */
+  withdrawn?: true;
 }
 
 const EXACT: Record<string, ApplicationStatus> = {
@@ -18,14 +20,19 @@ const EXACT: Record<string, ApplicationStatus> = {
   offer: "offer", 已拒绝: "rejected", rejected: "rejected", 无回应: "no_response", "no response": "no_response",
 };
 
+type Meaning = ApplicationStatus | "not_applied" | "withdrawn";
+
 /** In this order: "一面挂" is a refusal and "等二面" an interview. */
-const PATTERNS: ReadonlyArray<readonly [RegExp, ApplicationStatus | "not_applied"]> = [
+const PATTERNS: ReadonlyArray<readonly [RegExp, Meaning]> = [
   [/(拒|放弃|declin).{0,4}offer|offer.{0,4}(拒|放弃|declin)/u, "offer"],
-  [/挂|被拒|已拒|拒信|拒绝|淘汰|感谢信|未通过|没通过|没过|不通过|不合适|不匹配|凉|reject|declin|unsuccessful|fail/u, "rejected"],
-  [/offer|(?<![a-z])oc(?![a-z])|录用|录取|意向书|签约|三方/u, "offer"],
-  [/未投|待投|没投|准备投|想投|收藏|wishlist|to apply|not applied/u, "not_applied"],
-  [/无回应|没回应|没消息|无消息|没回复|无回复|没下文|石沉大海|ghost|no response|no reply/u, "no_response"],
-  [/面|笔试|测评|机试|interview|assessment|(?<![a-z])(oa|onsite)(?![a-z])|phone screen/u, "interviewing"],
+  [/撤了|撤回|撤销|已撤|撤掉|放弃|不去了|不投了|不面了|主动退出|withdr[ae]w/u, "withdrawn"],
+  [/挂|被拒|已拒|拒信|拒绝|拒了|淘汰|感谢信|未通过|没通过|没过|不通过|不合适|不匹配|凉|reject|declin|unsuccessful|fail/u, "rejected"],
+  [/offer|(?<![a-z])oc(?![a-z])|录用|录取|意向书|签约|已签|三方/u, "offer"],
+  [/未投|待投|没投|还没有投|尚未投|准备投|想投|收藏|感兴趣|观望|wishlist|to apply|not applied|interested/u, "not_applied"],
+  [/无回应|没回应|没消息|无消息|没回复|无回复|没下文|石沉大海|已读不回|ghost|no response|no reply/u, "no_response"],
+  [/面(?!议)|interview|(?<![a-z])onsite(?![a-z])|phone screen/u, "interviewing"],
+  // A written test is no interview yet: many employers send one to everybody.
+  [/笔试|测评|机试|机考|在线编程|assessment|online test|coding test|(?<![a-z])oa(?![a-z])/u, "screening"],
   [/筛|评估|评审|流程中|处理中|进行中|池|已查看|被查看|已读|沟通|screen|review|in progress|pending/u, "screening"],
   [/投|申请|appl|submit/u, "applied"],
 ];
@@ -38,6 +45,7 @@ export function sheetStatus(text: string): SheetStatus | undefined {
   const found = PATTERNS.find(([pattern]) => pattern.test(value))?.[1];
   if (!found) return undefined;
   if (found === "not_applied") return { status: "applied", notApplied: true };
+  if (found === "withdrawn") return { status: "rejected", detail: true, withdrawn: true };
   return { status: found, detail: true };
 }
 

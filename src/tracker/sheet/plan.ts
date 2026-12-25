@@ -1,19 +1,23 @@
 /** What each row of a table would become, and what the user should look at before it is saved. */
-import { sameJobName } from "../../jd/duplicates.js";
 import type { InterviewType } from "../child-types.js";
 import type { ApplicationDeliveryMethod } from "../delivery-method.js";
+import type { ApplicationOffer } from "../offer.js";
 import type { ApplicationStatus } from "../types.js";
-import { SHEET_FIELDS, type SheetColumn, type SheetField } from "./columns.js";
+import { headingField, SHEET_FIELDS, type SheetColumn, type SheetField } from "./columns.js";
+import { companyKey, repeats, type CompanyKey } from "./company.js";
 import { dayText, momentDate, parseSheetMoment } from "./dates.js";
 import { unguardCell } from "./delimited.js";
+import { rowOffer } from "./offer-row.js";
 import { interviewKind, sheetMethod, sheetStatus } from "./words.js";
 
 export type SheetProblem =
   | "missing_company" | "missing_role" | "not_applied" | "duplicate_saved" | "duplicate_in_table"
-  | "unknown_status" | "guessed_year" | "bad_date" | "bad_interview" | "interview_without_time";
+  | "unknown_status" | "guessed_year" | "bad_date" | "bad_interview" | "interview_without_time"
+  | "maybe_duplicate" | "withdrawn" | "not_a_record";
 
-/** Rows with one of these are left unticked; the first three cannot be saved at all. */
-const LEFT_OUT: readonly SheetProblem[] = ["missing_company", "missing_role", "duplicate_saved", "duplicate_in_table", "not_applied"];
+/** Rows with one of these are left unticked; one without a company or a role cannot be saved at all. */
+const LEFT_OUT: readonly SheetProblem[] =
+  ["missing_company", "missing_role", "duplicate_saved", "duplicate_in_table", "not_applied", "not_a_record"];
 
 export interface SheetRecord {
   companyName: string;
@@ -25,6 +29,7 @@ export interface SheetRecord {
   contact: string | null;
   referralCode: string | null;
   interview: { at: string; type: InterviewType; round: number } | null;
+  offer: ApplicationOffer | null;
   note: string;
 }
 
@@ -40,24 +45,36 @@ export interface KnownApplication { companyName: string; roleName: string }
 /** Words a person writes for "nothing here". */
 const EMPTY = /^(-+|—+|\/|无|暂无|n\/a|none)$/iu;
 
+export interface PlanOptions {
+  /** A column whose heading is not a word for notes keeps that heading in front of its cells. */
+  headings?: readonly string[];
+  /** The status the user picked, by row. */
+  statuses?: ReadonlyMap<number, ApplicationStatus>;
+}
+
 export function planRows(
   rows: readonly (readonly string[])[], columns: readonly SheetColumn[],
-  existing: readonly KnownApplication[], now = new Date(),
+  existing: readonly KnownApplication[], now = new Date(), options: PlanOptions = {},
 ): PlannedRow[] {
-  const named = (value: KnownApplication) => ({ title: value.roleName, company: value.companyName });
-  const byRole = new Map<string, KnownApplication[]>();
   const roleKey = (role: string) => role.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
-  for (const item of existing) byRole.set(roleKey(item.roleName), [...byRole.get(roleKey(item.roleName)) ?? [], item]);
-  const seen = new Set<string>();
-  return rows.map((cells) => {
-    const { record, problems } = planRow(cellsByField(cells, columns), now);
+  const added = <T>(map: Map<string, T[]>, key: string, value: T) => map.set(key, [...map.get(key) ?? [], value]);
+  const saved = new Map<string, CompanyKey[]>();
+  for (const item of existing) added(saved, roleKey(item.roleName), companyKey(item.companyName));
+  const seen = new Map<string, CompanyKey[]>();
+  return rows.map((cells, index) => {
+    const { record, problems } = planRow(cellsByField(cells, columns, options.headings), now, options.statuses?.get(index));
     const { companyName, roleName, appliedAt } = record;
-    if (companyName && roleName) {
-      if (byRole.get(roleKey(roleName))?.some((item) => sameJobName(named(item), named(record)))) problems.push("duplicate_saved");
+    if (notARecord(companyName, roleName)) problems.push("not_a_record");
+    else if (companyName && roleName) {
+      const mine = companyKey(companyName);
       // The same job on another day is a second application, not a repeated row.
-      const key = `${roleKey(companyName)}\n${roleKey(roleName)}\n${appliedAt ? dayText(new Date(appliedAt)) : ""}`;
-      if (seen.has(key)) problems.push("duplicate_in_table");
-      seen.add(key);
+      const key = `${roleKey(roleName)}\n${appliedAt ? dayText(new Date(appliedAt)) : ""}`;
+      const known = repeats(mine, saved.get(roleKey(roleName)) ?? []);
+      const before = repeats(mine, seen.get(key) ?? []);
+      if (known === "certain") problems.push("duplicate_saved");
+      if (before === "certain") problems.push("duplicate_in_table");
+      if (known !== "certain" && before !== "certain" && (known ?? before)) problems.push("maybe_duplicate");
+      added(seen, key, mine);
     }
     return {
       record, problems,
@@ -67,17 +84,27 @@ export function planRows(
   });
 }
 
-function cellsByField(cells: readonly string[], columns: readonly SheetColumn[]): Record<SheetField, string> {
+/** A line of totals, or the headings once more where two tables were put together. */
+function notARecord(company: string, role: string): boolean {
+  return /^(合计|小计|总计|共计|sub ?total|total)($|[\s:：\d(（])/iu.test(company) && /^[\d\s]*$/u.test(role)
+    || headingField(company) === "company" && headingField(role) === "role" && company.length <= 8 && role.length <= 8;
+}
+
+function cellsByField(
+  cells: readonly string[], columns: readonly SheetColumn[], headings: readonly string[] = [],
+): Record<SheetField, string> {
   const values = Object.fromEntries(SHEET_FIELDS.map((field) => [field, ""])) as Record<SheetField, string>;
   columns.forEach((field, at) => {
-    const value = unguardCell(cells[at]?.trim() ?? "");
+    let value = unguardCell(cells[at]?.trim() ?? "");
     if (!field || !value || EMPTY.test(value)) return;
+    const heading = headings[at]?.trim();
+    if (field === "note" && heading && headingField(heading) !== "note") value = `${heading}：${value}`;
     values[field] = values[field] ? `${values[field]}\n${value}` : value;
   });
   return values;
 }
 
-function planRow(cells: Record<SheetField, string>, now: Date): { record: SheetRecord; problems: SheetProblem[] } {
+function planRow(cells: Record<SheetField, string>, now: Date, picked?: ApplicationStatus): { record: SheetRecord; problems: SheetProblem[] } {
   const problems: SheetProblem[] = [];
   const line = (value: string, most = 200) => cut(value.replace(/\s+/gu, " ").trim(), most);
   const companyName = line(cells.company);
@@ -94,9 +121,11 @@ function planRow(cells: Record<SheetField, string>, now: Date): { record: SheetR
   }
   const statusText = line(cells.status);
   const known = sheetStatus(statusText);
-  if (statusText && !known) problems.push("unknown_status");
-  if (known?.notApplied) problems.push("not_applied");
-  if (statusText && (!known || known.detail)) kept.push(`原状态：${statusText}`);
+  // What the user picked settles every doubt about the status.
+  if (statusText && !known && !picked) problems.push("unknown_status");
+  if (!picked && (known?.notApplied || !statusText && /还没投|尚未投|未投递/u.test(cells.note))) problems.push("not_applied");
+  if (known?.withdrawn && !picked) problems.push("withdrawn");
+  if (statusText && (!known || known.detail || picked && picked !== known.status)) kept.push(`原状态：${statusText}`);
 
   const met = parseSheetMoment(cells.interviewAt, now, "interview", applied);
   let interview: SheetRecord["interview"] = null;
@@ -113,19 +142,22 @@ function planRow(cells: Record<SheetField, string>, now: Date): { record: SheetR
   const link = line(cells.link, 2_000);
   const targetUrl = webAddress(link);
   if (link && !targetUrl) kept.push(`链接：${link}`);
+  if (cells.salary) kept.push(`薪资：${line(cells.salary)}`);
   if (cells.note) kept.push(cells.note);
+  const status = picked ?? known?.status ?? (interview && !statusText ? "interviewing" : "applied");
 
   return {
     problems,
     record: {
       companyName, roleName,
       appliedAt: applied ? momentDate(applied).toISOString() : null,
-      status: known?.status ?? (interview && !statusText ? "interviewing" : "applied"),
+      status,
       deliveryMethod: method ?? (channel ? "other" : "manual"),
       targetUrl,
       contact: line(cells.contact) || null,
       referralCode: line(cells.referralCode) || null,
       interview,
+      offer: status === "offer" ? rowOffer(statusText, cells.salary, cells.note, applied ? momentDate(applied) : now) : null,
       note: cut(kept.join("\n"), 4_000),
     },
   };

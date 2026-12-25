@@ -83,6 +83,7 @@ export interface ApplicationHistory {
   status: ApplicationStatus;
   interview: Pick<InterviewInput, "roundNumber" | "interviewType" | "scheduledAt" | "timezone" | "status"> | null;
   note: string;
+  offer?: ApplicationOffer;
 }
 
 export interface ApplicationUpdateInput {

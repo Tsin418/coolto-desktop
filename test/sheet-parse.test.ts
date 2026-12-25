@@ -109,7 +109,7 @@ test("common ways of writing a date are read; a missing year is the last time it
 
 test("the words people use for a status or a channel are understood", () => {
   const cases: Array<[string, string]> = [
-    ["已投", "applied"], ["简历筛选中", "screening"], ["泡池子", "screening"], ["笔试", "interviewing"], ["一面", "interviewing"],
+    ["已投", "applied"], ["简历筛选中", "screening"], ["泡池子", "screening"], ["笔试", "screening"], ["一面", "interviewing"],
     ["二面", "interviewing"], ["HR 面", "interviewing"], ["挂了", "rejected"], ["已拒", "rejected"], ["一面挂", "rejected"],
     ["感谢信", "rejected"], ["offer", "offer"], ["已拒 offer", "offer"], ["OC", "offer"], ["没消息", "no_response"],
     ["筛选沟通", "screening"], ["已拒绝", "rejected"], ["无回应", "no_response"], ["Interview", "interviewing"],
@@ -125,7 +125,7 @@ test("the words people use for a status or a channel are understood", () => {
 
 test("columns are told by their Chinese or English headings", () => {
   const table = readTable(parseDelimited("企业名称\t职位\t投递时间\t当前进度\t投递渠道\t网申链接\tBase\tHR联系方式\t推荐码\t一面时间\t备注\t薪资\n甲\t乙"), NOW);
-  assert.deepEqual(table.columns, ["company", "role", "appliedAt", "status", "channel", "link", "location", "contact", "referralCode", "interviewAt", "note", ""]);
+  assert.deepEqual(table.columns, ["company", "role", "appliedAt", "status", "channel", "link", "location", "contact", "referralCode", "interviewAt", "note", "salary"]);
   assert.deepEqual(readTable([["Company", "Title", "Applied Date", "Status"]], NOW).columns, ["company", "role", "appliedAt", "status"]);
 });
 

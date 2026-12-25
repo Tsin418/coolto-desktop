@@ -78,12 +78,13 @@ export function parseApplicationCreate(value: unknown): ApplicationCreateInput {
 /** The interview and the note are checked again where they are turned into records. */
 function history(value: unknown): ApplicationHistory {
   const record = object(value, "history");
-  exactKeys(record, new Set(["status", "interview", "note"]));
+  exactKeys(record, new Set(["status", "interview", "note", "offer"]));
   return {
     status: enumValue(record.status, STATUSES, "history.status"),
     interview: record.interview === null ? null
       : validateInterviewInput(object(record.interview, "history.interview")),
     note: string(record.note, "history.note"),
+    ...(record.offer === undefined ? {} : { offer: parseOffer(record.offer) }),
   };
 }
 

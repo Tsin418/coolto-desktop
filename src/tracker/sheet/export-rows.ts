@@ -15,6 +15,9 @@ const METHOD_WORDS: Record<ApplicationDeliveryMethod, string> = {
   headhunter: "Headhunter", offline: "In person", manual: "Not noted", other: "Other method",
 };
 
+/** A salary read from a table is in its notes, which are exported. */
+const EXPORTED = SHEET_FIELDS.filter((field): field is Exclude<SheetField, "salary"> => field !== "salary");
+
 export interface SheetExportSource {
   applications: readonly ApplicationRecord[];
   interviews: readonly InterviewRound[];
@@ -35,7 +38,7 @@ export function sheetExport(source: SheetExportSource, english: boolean, now = D
     if (application.rejectionReason) written.push(`拒绝原因：${application.rejectionReason}`);
     const met = shownInterview(interviews.get(application.id) ?? [], now);
     const method = application.deliveryMethod;
-    const values: Record<SheetField, string> = {
+    const values: Record<Exclude<SheetField, "salary">, string> = {
       company: application.companyName,
       role: application.roleName,
       appliedAt: application.appliedAt ? dayText(new Date(application.appliedAt)) : "",
@@ -48,9 +51,9 @@ export function sheetExport(source: SheetExportSource, english: boolean, now = D
       interviewAt: met ? minuteText(new Date(met)) : "",
       note: written.filter((text) => text !== place).join("\n"),
     };
-    return SHEET_FIELDS.map((field) => values[field]);
+    return EXPORTED.map((field) => values[field]);
   });
-  return toCsv([SHEET_FIELDS.map((field) => word(SHEET_HEADINGS[field])), ...rows]);
+  return toCsv([EXPORTED.map((field) => word(SHEET_HEADINGS[field])), ...rows]);
 }
 
 /** The next interview; after the last one, that one. */
