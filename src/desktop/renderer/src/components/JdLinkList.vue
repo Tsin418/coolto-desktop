@@ -28,7 +28,8 @@ const STATES: Partial<Record<LinkRow["state"], string>> = { reading: "正在读�
       <li v-for="row in rows" :key="row.url" class="jd-batch-row">
         <input type="checkbox" :checked="row.state === 'read' && !unticked.has(row.url)" :disabled="saving || row.state !== 'read'"
           :aria-label="$tf('选中“{title}”', { title: nameOf(row) })" @change="toggle(row.url)" />
-        <span class="jd-link-text" :title="row.url">{{ nameOf(row) }}<small v-if="row.reason">{{ row.reason }}</small></span>
+        <span class="jd-link-text" :title="row.url">{{ nameOf(row) }}<small v-if="row.reason">{{ row.reason }}</small>
+          <small v-else-if="row.page?.companyFrom">{{ $t('公司是按你之前存的岗位填的，请核对。') }}</small></span>
         <span v-if="row.state === 'reading' && opening.has(row.url)" class="jd-batch-state">{{ $t('后台打开中…') }}</span>
         <span v-else-if="STATES[row.state]" class="jd-batch-state">{{ $t(STATES[row.state]!) }}</span>
         <span v-else-if="row.reason" class="jd-batch-state failed">{{ row.state === 'unread' ? $t('没读成') : $t('没有存上') }}</span>

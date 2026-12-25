@@ -209,7 +209,7 @@ export function registerDesktopIpc(
   };
   registerJobAssetIpc(ipcMain, jobAssets);
   connectJobLibrary(browserWindow, servicesForCurrentUser);
-  const jobPages = createJobPageHost(window);
+  const jobPages = createJobPageHost(window, servicesForCurrentUser);
   registerJdIpc(ipcMain, async () => (await servicesForCurrentUser()).jds.proposals, jobPages);
   registerPastedSourceIpc(ipcMain, window);
   const apply = registerApplyIpc(ipcMain, servicesForCurrentUser, resumeCompiler, fillPadDataChanged);

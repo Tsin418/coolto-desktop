@@ -39,6 +39,8 @@ export type BrowserFilledField = "company" | "sourceUrl" | "location" | "rawText
 export interface BrowserPageJobView {
   title: string;
   company: string;
+  /** The page named no company; it comes from jobs saved before. */
+  companyFrom?: "saved";
   location: string;
   requirementLines: number;
   notice?: string;

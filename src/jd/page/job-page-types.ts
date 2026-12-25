@@ -7,6 +7,8 @@ export interface JobPage {
   sourceUrl: string;
   title: string;
   company: string;
+  /** The page named no company; it is that of the jobs saved before from this employer's address. */
+  companyFrom?: "saved";
   location: string;
   /** The posting, one line per item, without the menus and the other jobs around it. */
   rawText: string;

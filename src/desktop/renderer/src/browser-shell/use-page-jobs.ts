@@ -68,7 +68,7 @@ export function usePageJobs(shell: BrowserJobsShellApi, tab: () => BrowserTabSta
 
   function sure(read: BrowserPageJobsView | undefined): boolean {
     const job = read?.job;
-    return Boolean(job && !job.saved && !job.notice && job.title && job.company && !read!.jobs.length);
+    return Boolean(job && !job.saved && !job.notice && job.title && job.company && !job.companyFrom && !read!.jobs.length);
   }
 
   /** Adds only what the saved job lacks; the panel then says what, and offers to take it back. */

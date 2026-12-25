@@ -79,7 +79,9 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
       parts.value = splitPostings(page.rawText).map((part) => ({ ...part, sourceUrl: page.sourceUrl }));
       chosen.value = undefined;
       if (!page.jobs) { fill(jdFormOfPage(page)); readFrom = page.sourceUrl; }
-      if (!parts.value.length) notice.value = translate(page.notice ?? "已从网页读取，请核对后保存。");
+      // A company the user typed is kept, and then nothing was filled in for it.
+      const remembered = page.companyFrom && form.value.company === page.company ? [translate("公司是按你之前存的岗位填的，请核对。")] : [];
+      if (!parts.value.length) notice.value = [translate(page.notice ?? "已从网页读取，请核对后保存。"), ...remembered].join(" ");
     } catch (cause) {
       if (replaced() || cancelled) return;
       failedLink.value = url;

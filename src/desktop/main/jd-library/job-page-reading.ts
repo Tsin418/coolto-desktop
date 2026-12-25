@@ -3,6 +3,7 @@
  * it needs a browser, in the unseen window. A page that asks for a sign-in or a check, or that says
  * the job is closed, is not tried again.
  */
+import { companyOfSite } from "../../../jd/company-of-site.js";
 import type { JobPage } from "../../../jd/page/job-page-types.js";
 import { NoJobOnPageError } from "../../../jd/page/page-problem.js";
 import { readJobPage } from "../../../jd/page/read-job-page.js";
@@ -17,20 +18,29 @@ export interface JobPageReading {
 export interface JobPageReadingPorts {
   plain?: typeof readJobPage;
   hidden: { read(url: string, signal: AbortSignal): Promise<JobPage> };
+  /** The jobs in the library, for the company of an employer's recruiting address. */
+  saved?: () => Promise<ReadonlyArray<{ sourceUrl: string | null; company: string | null }>>;
 }
 
-export function createJobPageReading({ plain = readJobPage, hidden }: JobPageReadingPorts): JobPageReading {
+export function createJobPageReading({ plain = readJobPage, hidden, saved }: JobPageReadingPorts): JobPageReading {
   const running = new Set<AbortController>();
+  /** A help only: without the library the company stays for the user to fill in. */
+  const named = async (page: JobPage, url: string): Promise<JobPage> => {
+    if (page.company || page.jobs || !saved) return page;
+    const company = companyOfSite(page.sourceUrl || url, await saved().catch(() => []));
+    return company ? { ...page, company, companyFrom: "saved" } : page;
+  };
   return {
     read: async (url, opening) => {
       const stop = new AbortController();
       running.add(stop);
       try {
-        return await plain(url, { signal: stop.signal }).catch((error: unknown) => {
+        const page = await plain(url, { signal: stop.signal }).catch((error: unknown) => {
           if (stop.signal.aborted || !(error instanceof NoJobOnPageError) || error.problem !== "script") throw error;
           opening?.();
           return hidden.read(url, stop.signal);
         });
+        return await named(page, url);
       } catch (error) {
         throw stop.signal.aborted ? new Error(READ_STOPPED) : error;
       } finally {
