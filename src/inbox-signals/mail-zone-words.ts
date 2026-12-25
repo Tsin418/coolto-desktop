@@ -9,9 +9,10 @@ const zone = (name: string, ...offsets: number[]): ZoneMeaning => ({ zones: [nam
 const NEW_YORK = "America/New_York";
 const LOS_ANGELES = "America/Los_Angeles";
 const SHANGHAI = zone("Asia/Shanghai");
+const UTC = zone("UTC");
 const ABBREVIATIONS: Record<string, ZoneMeaning> = {
-  GMT: { zones: [], offsets: [0] }, UTC: { zones: [], offsets: [0] },
-  BST: { zones: [], offsets: [60] }, WET: zone("Europe/Lisbon"), CET: zone("Europe/Berlin", 60), CEST: zone("Europe/Berlin", 120),
+  // "3pm GMT" is written in the British summer too, and "BST" out of it.
+  GMT: zone("Europe/London", 0), BST: zone("Europe/London", 60), UTC, WET: zone("Europe/Lisbon"), CET: zone("Europe/Berlin", 60), CEST: zone("Europe/Berlin", 120),
   EET: zone("Europe/Helsinki", 120), EEST: zone("Europe/Helsinki", 180),
   EST: zone(NEW_YORK, -300), EDT: zone(NEW_YORK, -240), ET: zone(NEW_YORK),
   CST: zone("America/Chicago", -360, 480), CDT: zone("America/Chicago", -300), CT: zone("America/Chicago"),
@@ -37,6 +38,8 @@ const OFFSET = /\b(?:GMT|UTC)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?(?!\d)|(?<=:\d{2
 const ABBREVIATION = new RegExp(`(?<![A-Za-z+/])(?:${Object.keys(ABBREVIATIONS).join("|")})(?![A-Za-z0-9+/-]|\\s*[+-]\\s*\\d|\\s+\\d{5}(?!\\d))`, "gu");
 const PLACE = new RegExp(PLACES.map(([names]) => `((?<![a-z])(?:${names}))`).join("|"), "giu");
 const PLACE_TAIL = /^\s*(?:标准)?(?:时间|時間|time\b)/iu;
+/** Offsets that stand for one place all year; others are only an offset. */
+const OFFSET_ZONES: Record<number, ZoneMeaning> = { 0: UTC, 330: zone("Asia/Kolkata"), 480: SHANGHAI, 540: zone("Asia/Tokyo") };
 const IANA = /\b(?:Africa|America|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[A-Za-z_]+(?:\/[A-Za-z_]+)?/gu;
 
 export function readZoneWords(text: string): MailZoneWords[] {
@@ -47,7 +50,8 @@ export function readZoneWords(text: string): MailZoneWords[] {
   };
   for (const match of text.matchAll(OFFSET)) {
     const minutes = Number(match[2] ?? match[5]) * 60 + Number(match[3] ?? match[6] ?? 0);
-    if (minutes <= 14 * 60) add(match.index, match[0], { zones: [], offsets: [(match[1] ?? match[4]) === "-" ? -minutes : minutes] });
+    const offset = (match[1] ?? match[4]) === "-" ? -minutes : minutes;
+    if (minutes <= 14 * 60) add(match.index, match[0], OFFSET_ZONES[offset] ?? { zones: [], offsets: [offset] });
   }
   for (const match of text.matchAll(IANA)) if (isNamedTimeZone(match[0])) add(match.index, match[0], zone(match[0]));
   for (const match of text.matchAll(PLACE)) {

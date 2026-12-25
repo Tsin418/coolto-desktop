@@ -70,7 +70,8 @@ test("the text a meeting app copies is read, also with its offset", () => {
     durationMinutes: 60, locationOrLink: "https://meeting.tencent.com/dm/abc123",
   });
   assert.equal(read("张三邀请您参加腾讯会议\n会议主题：面试\n时间：2026/12/28 14:00").names.companyName, undefined, "a person");
-  assert.equal(read("面试时间：2026/12/28 14:00 (GMT+01:00)").doubt, "time", "another offset can be several zones");
+  const abroad = interview("面试时间：2026/12/28 14:00 (GMT+01:00)");
+  assert.deepEqual([abroad?.startsAt, abroad?.timezone], ["2026-12-28T21:00", "Asia/Shanghai"], "exact, though it names no place");
 });
 
 test("the date under a formal letter is no second time", () => {

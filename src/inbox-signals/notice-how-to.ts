@@ -30,6 +30,13 @@ export function isHowTo(clause: string): boolean {
   return HOW_TO.test(clause.trim()) || HOW_TO_EN.test(clause.trim());
 }
 
+const CHANGING = /(?:如|若)[^，,]{0,8}(?:更换|更改|修改|改期|改约|调整|变更|取消)|\b(?:if you (?:need|want|wish|would like)|to)\b[^,]{0,20}\b(?:re-?schedule|cancel|change)\b/iu;
+
+/** "若需更换场次请于12月28日前登录": the last moment to change something is no task. */
+export function isLastDayToChange(text: string, index: number): boolean {
+  return CHANGING.test(text.slice(0, index).split(/[。！!？?；;\n]|\.\s/u).at(-1)!);
+}
+
 /** The same text with spaces in those places, so that everything else stays where it was. */
 export function blankHowTo(text: string): string {
   return text.split(/([，,。；;！!？?\n]|\.(?=\s|$))/u).map((item) => isHowTo(item) ? " ".repeat(item.length) : item).join("");

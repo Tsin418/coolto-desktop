@@ -5,7 +5,7 @@ import { plainTimeText, readMailTimes, wallTimes, type MailTime } from "./mail-t
 import type { MailUpdateNote } from "./mail-update-types.js";
 import { instantsIn, readZoneWords } from "./mail-zone-words.js";
 import { blankHowTo } from "./notice-how-to.js";
-import { asksToChoose, isOpenSpan } from "./notice-slot-words.js";
+import { asksToChoose, isOpenSpan, isTentative } from "./notice-slot-words.js";
 import { simplified } from "./simplified-text.js";
 
 export interface MailTimeCheck {
@@ -88,7 +88,8 @@ export function checkMailTime(input: MailTimeInput): MailTimeCheck {
   const duration = match.duration ?? durationToEnd(match, all);
   const body = plain.slice(place.segment.bodyStart, place.segment.end);
   // Kept apart from `problem`: the time was read right, but the user has yet to pick it.
-  const open = input.kind === "event" && (asksToChoose(blankHowTo(simplified(body))) ||
+  const said = blankHowTo(simplified(body));
+  const open = input.kind === "event" && (asksToChoose(said) || isTentative(said) ||
     !/笔试|测评|assessment/iu.test(body) && isOpenSpan(duration, body));
   return {
     problem: null, duration, zoneStated: match.zone !== null, ...open ? { open } : {},

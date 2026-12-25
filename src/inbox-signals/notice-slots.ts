@@ -9,10 +9,13 @@ import { mailSegments } from "./mail-segments.js";
 import { plainTimeText, readMailTimes, wallTimes } from "./mail-times.js";
 import { chatText } from "./notice-chat-heads.js";
 import { dueAfter, dueIn } from "./notice-due-in.js";
+import { noticeDuration } from "./notice-duration.js";
 import { blankHowTo } from "./notice-how-to.js";
 import { noticeKind, noticeSentences, noticeSubject } from "./notice-kind.js";
 import { offeredTimes, type OfferedTime } from "./notice-slot-times.js";
-import { asksToChoose, isOpenSpan } from "./notice-slot-words.js";
+import { goneTimes, startOf } from "./notice-slot-gone.js";
+import { asksToChoose, isChosen, isOpenSpan, isTentative } from "./notice-slot-words.js";
+import { ownWall } from "./notice-zone-fields.js";
 import { simplified } from "./simplified-text.js";
 
 export type { OfferedTime };
@@ -34,13 +37,15 @@ export interface SlotOffer {
 
 export const MOST_TIMES = 6;
 const LONGEST = 6_000;
-const WORK = /面试|初试|复试|面谈|[一二三四终]面|笔试|测评|招聘|应聘|岗位|职位|\bHR\b|\binterview\w*\b|\bassessment\b|\brecruit\w*\b|\bhiring\b/iu;
+const WORK = /面试|初试|复试|面谈|[一二三四初终群单]面|技术面|HR面|笔试|测评|招聘|应聘|岗位|职位|\bHR\b|\binterview\w*\b|\bassessment\b|\brecruit\w*\b|\bhiring\b/iu;
 /** Events an applicant can visit, and lessons about interviews. */
 const EVENT = /课程|培训班|辅导|训练营|宣讲会|双选会|招聘会|直播|开放日|\b(?:career fair|info(?:rmation)? session|webinar|open day)\b/iu;
 const BOOKING = /预约|场次|选择|挑选|\b(?:book|schedul\w*|pick|choose|select|slots?|availability)\b|calendly|cal\.com/iu;
+const MEETING = /\/\/(?:meeting\.tencent|[\w.]*zoom\.us\/(?:j|my)\/|teams\.(?:microsoft|live)\.com\/(?:l\/)?meet|meet\.google|vc\.feishu|[\w.]*webex\.com\/(?:meet|join))/iu;
+const SITE = /官网|介绍|简介|主页|\b(?:website|about us|careers?(?: page)?)\b/iu;
 const LINKS = /https:\/\/[^\s<>"'，。；、（）()【】《》]+/giu;
-/** "10:00 或 14:00" is a choice also without a question. */
-const EITHER = /(?:或者?|、|\bor\b)\s*(?=\d|[上下中]午|周|星期)/iu;
+/** "10:00 或 14:00" is a choice also without a question; "10:00、14:00" may be two talks of one day. */
+const EITHER = /^[\s,，)）场的]*(?:或者?|还是|\bor\b|\/)(?:\s*(?:on|at))?[\s(（]*$/iu;
 
 export function readSlotOffer(
   source: string, input: { now: number; deviceZone: string; receivedAt?: string | undefined },
@@ -55,28 +60,41 @@ export function readSlotOffer(
   if (!WORK.test(body)) return null;
   const sentences = noticeSentences(body);
   const kind = noticeKind(sentences, true);
-  if (kind === "rejected" || kind === "offer" || kind === "canceled" || sentences.some((item) => EVENT.test(item.plain))) return null;
+  if (kind === "rejected" || kind === "offer" || sentences.some((item) => EVENT.test(item.plain))) return null;
 
   const own = plain.slice(newest.start, newest.end);
   const times = readMailTimes(own, newest.sent, newest.bodyStart - newest.start)
     .filter((item) => item.index >= newest.bodyStart - newest.start);
-  const test = noticeSubject(sentences) === "test";
-  const found = offeredTimes(own, times, { now: input.now, deviceZone: input.deviceZone, test });
+  const clocks = times.filter((item) => item.minutes && !item.deadline);
   const said = blankHowTo(simplified(body));
   const asks = asksToChoose(said);
-  const several = found.times.length > 1 && EITHER.test(plain);
+  // Taken back, and nobody can tell what: better no time than one that is off.
+  const { gone, unsure } = goneTimes(blankHowTo(simplified(own)), times);
+  if (unsure || kind === "canceled" && !asks || !asks && isChosen(said) && clocks.length > 1) return null;
+  const test = noticeSubject(sentences) === "test";
+  const found = offeredTimes(own, times, { now: input.now, deviceZone: input.deviceZone, test, gone, told: noticeDuration(body) });
+  const pairs = found.times.length < 2 ? [] : clocks.slice(1).map((next, index) => {
+    const item = clocks[index]!;
+    return { item, next, between: own.slice(item.end, startOf(next, item.end)) };
+  });
+  const several = pairs.some(({ between }) => EITHER.test(between));
+  // "3:30 PM Singapore / 8:30 AM London" is one talk told twice; differing, one of the two is wrong.
+  const twice = pairs.length === 1 && pairs.some(({ item, next, between }) =>
+    /^\s*[/(（]\s*$/u.test(between) && item.zone && next.zone && item.zone.words !== next.zone.words);
   const open = found.windows.length > 0 && (asks || isOpenSpan(maxMinutes(found.windows), body));
-  if (!asks && !several && !open && !found.zoneOpen) return null;
-  const link = bookingLink(body, asks);
+  const tentative = found.times.length === 1 && isTentative(said);
+  if (!asks && !several && !open && !tentative && !found.zoneOpen) return null;
+  const link = asks ? bookingLink(body) : undefined;
   const offer = {
     times: found.times.slice(0, MOST_TIMES), windows: found.windows.slice(0, MOST_TIMES),
     unreadable: found.unreadable || found.times.length > MOST_TIMES, ...link ? { link } : {},
   };
-  const kindOf = found.zoneOpen ? "zone" : found.times.length ? "times" : link ? "link" : found.windows.length ? "window" : null;
+  const kindOf = found.zoneOpen || twice ? "zone" : found.times.length ? "times" : link ? "link" : found.windows.length ? "window" : null;
   if (!kindOf) return null;
   const last = times.filter((item) => item.deadline && item.days.length === 1 && (item.minutes?.length ?? 1) === 1)[0];
   if (last) {
-    return { kind: kindOf, ...offer, due: { dueAt: last.minutes ? wallTimes(last)[0]! : last.days[0]!, timeQuote: last.words } };
+    const dueAt = last.minutes ? ownWall(wallTimes(last)[0]!, last, input.deviceZone) : last.days[0]!;
+    return { kind: kindOf, ...offer, due: { dueAt, timeQuote: last.words } };
   }
   const span = kindOf === "link" ? dueIn(body) : null;
   if (!span || span === "unclear") return { kind: kindOf, ...offer };
@@ -87,12 +105,15 @@ export function readSlotOffer(
 const maxMinutes = (windows: readonly OfferedTime[]): number =>
   Math.max(0, ...windows.map((item) => (item.until! - item.instant) / 60_000));
 
-/** The https page the words around it say to book on. */
-function bookingLink(body: string, asks: boolean): string | undefined {
-  const links = [...body.matchAll(LINKS)].flatMap((match) => {
+/** The https page the words around it say to book on; never the room of the talk or the site of the employer. */
+function bookingLink(body: string): string | undefined {
+  const links = [...body.matchAll(LINKS)];
+  return links.flatMap((match) => {
     const { url } = meetingAccess(match[0]);
-    const before = body.slice(Math.max(0, match.index - 60), match.index).split(/[。\n]/u).at(-1)!;
-    return url ? [{ url, booking: BOOKING.test(before) || BOOKING.test(url) }] : [];
-  });
-  return links.find((item) => item.booking)?.url ?? (asks && links.length === 1 ? links[0]!.url : undefined);
+    const before = body.slice(0, match.index).trimEnd().split(/[。\n]|\.\s/u).at(-1)!;
+    const after = body.slice(match.index + match[0].length).split(/[。；;，,\n]/u)[0]!.slice(0, 40);
+    // Of several links the words must stand right beside this one.
+    const around = links.length > 1 ? before.slice(-60) : before;
+    return url && !MEETING.test(url) && !SITE.test(around.slice(-12)) && BOOKING.test(`${around} ${after} ${url}`) ? [url] : [];
+  })[0];
 }

@@ -7,6 +7,7 @@ import {
   NEW_LABEL, LATER, PUT_OFF, OLD_AFTER, DAY_OF_MOVED, PUT_OFF_LATER,
   IF_ASKED, ONLY_IF, CONTACT, OTHER_DAY, SAME_CLOCK, ARROW_AFTER, ARROW_BEFORE, CHANGE, NEW_AFTER, OTHER_HALF,
 } from "./notice-move-words.js";
+import { readZoneWords } from "./mail-zone-words.js";
 import { blankHowTo } from "./notice-how-to.js";
 import { movesOther } from "./notice-settled.js";
 import { noticeShift } from "./notice-shift.js";
@@ -49,7 +50,7 @@ export function readNoticeMove(
   text: string, input: { sent: string; bodyStart: number; end: number; times: readonly MailTime[] },
 ): MoveReading | null {
   // "from 2pm to 4:30pm" is a move, not a range; the mark keeps every position.
-  const source = blankHowTo(text.slice(0, input.end))
+  const source = blankZones(blankHowTo(text.slice(0, input.end)))
     .replace(/(\b(?:moved?|rescheduled?|changed?|postponed|pushed back|brought forward|shifted)\b(?:(?!\.\s+[A-Z])[^\n]){0,60}?)(?<!\bdue) to\b/gu, "$1;to");
   // "请于12月26日18:00前回复" is no time of the interview.
   const due = input.times.filter((item) => item.deadline);
@@ -117,6 +118,11 @@ export function readNoticeMove(
     doubt: null, move: { from, ...day ? {} : { clock } }, ...startsAt ? { startsAt } : {},
     ...time ? { time } : {}, span: { index: named.head, end: named.end, words: text.slice(named.head, named.end) },
   };
+}
+
+/** "from 2pm PT to 4pm PT": the zone stands between a time and the words that say which one it is. */
+function blankZones(text: string): string {
+  return readZoneWords(text).reduce((rest, { index, end }) => `${rest.slice(0, index)}${" ".repeat(end - index)}${rest.slice(end)}`, text);
 }
 
 /** Every day and clock, a date together with the clock that stands right beside it. */
