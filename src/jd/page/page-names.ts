@@ -4,16 +4,19 @@
  */
 import type { HtmlPage } from "../../net/html-page.js";
 import { splitHiring, writesForSomebody } from "../posting-employer.js";
+import { isNoEmployer, isNoPlace } from "../not-a-name.js";
 import { labelledCompany, readJdTextHints } from "../posting-identity.js";
 import { NOT_THE_EMPLOYER } from "../posting-signature.js";
 import { englishPlace } from "../posting-place-en.js";
 import { headingKind, isPageButton, isRoleName, withoutFacts, ZH_PLACES } from "../posting-vocabulary.js";
+import { headLayout } from "./head-layouts.js";
+import { systemNames } from "./system-titles.js";
 import { stated, type StructuredPosting } from "./page-structured.js";
 
 export interface PageNames { title?: string; company?: string; location?: string }
 
 /** Names of sections and sites, never of one job. */
-const SECTION = /^(?:(?:our |all |current |open |available |latest )*(?:careers?|jobs?|vacanc(?:y|ies)|openings?|positions?|roles?|opportunit(?:y|ies)|job (?:details?|search|openings?|description))(?: at .*)?|(?:join|work with|about) (?:us|our team)|we(?:'|’)re hiring.*|(?:社会|校园|实习生?|人才|全部|在招|热招)*(?:招聘|职位|岗位)(?:详情|信息|列表|官网|中心|搜索)?|加入我们|诚聘英才|人才招聘|职位列表|home|search results?)$/iu;
+const SECTION = /^(?:(?:our |all |current |open |available |latest )*(?:careers?|jobs?|vacanc(?:y|ies)|openings?|positions?|roles?|opportunit(?:y|ies)|job (?:details?|search|openings?|description))(?: at .*)?|(?:join|work with|about) (?:us|our team)|we(?:'|’)re hiring.*|(?:社会|校园|实习生?|人才|全部|在招|热招)*(?:招聘|职位|岗位)(?:详情|信息|列表|官网|中心|搜索)?|加入我们|诚聘英才|招贤纳士|人才招聘|职位列表|home|search results?)$/iu;
 const SITE_WORDS = /(?:官方|正在|诚)?(?:社会|校园|人才)?招聘(?:官网|网站|平台|中心|信息|主页)?$|(?:招聘)?官(?:方)?网(?:站)?$|^(?:加入|关于)|(?:'s|’s)? (?:careers?|jobs?|hiring|recruitment|vacancies)(?: (?:page|site|portal))?$|^(?:careers?|jobs?|working|work) (?:at|with) |(?: company)? logo$|^at /giu;
 
 export function squeeze(value: string): string {
@@ -29,9 +32,19 @@ export function believed(page: HtmlPage, posting: StructuredPosting): boolean {
 
 export function pageNames(page: HtmlPage, adText: string, url: URL, posting: StructuredPosting | undefined): PageNames {
   const hints = readJdTextHints(adText);
-  const title = titleOf(page, url, posting, hints.title);
-  const company = companyOf(page, adText, url, posting, title);
-  const location = placeOf(page, posting, hints.location);
+  const lines = adText.split("\n");
+  const layout = headLayout(lines);
+  const system = systemNames(url, page.title, page.headings);
+  const sure = layout?.strong ? layout : undefined;
+  const title = posting?.title ?? system.title ?? sure?.title ?? titleOf(page, url, posting, hints.title) ?? layout?.title;
+  // A recruiting site of an agency carries the agency's name.
+  const owner = writesForSomebody(lines) ? undefined : system.company ?? sure?.company;
+  const found = owner ?? companyOf(page, adText, url, posting, title);
+  const company = found && !isNoEmployer(found) && !(title && found.includes(title)) ? found : undefined;
+  // The page's own data may say the same city more fully.
+  const fuller = sure?.location && posting?.location && includesName(posting.location, sure.location);
+  const place = (fuller ? posting.location : sure?.location) ?? placeOf(page, posting, hints.location) ?? layout?.location;
+  const location = place && !isNoPlace(place) ? place : undefined;
   return { ...(title ? { title } : {}), ...(company ? { company } : {}), ...(location ? { location } : {}) };
 }
 
@@ -103,7 +116,7 @@ function companyOf(
 function employerName(text: string): string[] {
   const name = text.replace(SITE_WORDS, "").replace(SITE_WORDS, "").trim();
   const fits = name.length >= 2 && name.length <= 60 && /\p{L}/u.test(name) && !NOT_THE_EMPLOYER.test(name) && !/招聘|[。！？!?]/u.test(name)
-    && !SECTION.test(name) && !isRoleName(name) && !headingKind(name) && !isPageButton(name) && stated(name) === name
+    && !SECTION.test(name) && !isNoEmployer(name) && !isRoleName(name) && !headingKind(name) && !isPageButton(name) && stated(name) === name
     && ZH_PLACES.exec(name)?.[0] !== name && !englishPlace(name) && !/^(?:full|part)[- ]time$|^remote$|^\d/iu.test(name);
   return fits ? [name] : [];
 }
@@ -128,9 +141,11 @@ function onAddress(url: URL, name: string): boolean {
 function placeOf(page: HtmlPage, posting: StructuredPosting | undefined, hinted: string | undefined): string | undefined {
   const marked = [...new Set(page.named.place.map((text) => text.replace(/^(?:\p{Extended_Pictographic}\uFE0F?|(?:工作|上班|办公)?(?:地点|地址|城市)|(?:job |work )?locations?)[\s:：]*/iu, "")
     .replace(/[\s/|·,，]+$/u, "").trim()))].filter((text) => text.length >= 2 && text.length <= 80 && !SECTION.test(text)
-    && !isPageButton(text) && !/[?？。!]/u.test(text) && stated(text) === text);
+    && !isPageButton(text) && !isNoPlace(text) && !/[?？。!]/u.test(text) && stated(text) === text);
   const fuller = marked.find((text) => hinted && squeeze(text).includes(squeeze(hinted)));
-  return fuller ?? hinted ?? ((marked.length <= 5 && marked.join("; ")) || posting?.location);
+  // "Japan" read in passing is less than the page's data says: "Japan - Tokyo".
+  const whole = hinted && posting?.location && includesName(posting.location, hinted) ? posting.location : hinted;
+  return fuller ?? whole ?? ((marked.length <= 5 && marked.join("; ")) || posting?.location);
 }
 
 function only(values: readonly string[]): string | undefined {

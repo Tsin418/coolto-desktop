@@ -13,7 +13,7 @@ let countries: Set<string> | undefined;
 export function englishPlace(line: string): string | undefined {
   for (const part of line.split(/\s*[·•|｜;]\s*|\s{2,}|\s+[-–—/]\s+|\s*[（(]/u)) {
     const text = part.trim();
-    if (isCountry(text) || CITIES.has(text) || /^remote(?:,? (?:in )?[\p{L}. ]{2,24})?$/iu.test(text)) return text;
+    if (isCountry(text) || CITIES.has(text) || /^remote(?! (?:type|work|status)$)(?:,? (?:in )?[\p{L}. ]{2,24})?$/iu.test(text)) return text;
     const [, city, region, , country] = CITY_AND_REST.exec(text) ?? [];
     // "Physician Assistant, PA" is a role with its licence, not a town in Pennsylvania.
     if (region && !isRoleName(city!) && (US_AND_CANADA.includes(region) || isCountry(region) || (country && isCountry(country)))) return text;

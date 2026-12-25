@@ -6,16 +6,18 @@ import { fetchPublicHttpsPage, type PublicHttpsDeps, type PublicHttpsPage } from
 import { readHtmlPage, withoutHeadingMarks, type HtmlPage } from "../../net/html-page.js";
 import { assertPublicHttpsUrl } from "../../net/public-https-policy.js";
 import { hasRequirementSections, splitRequirementLines } from "../requirement-lines.js";
+import { namesPay } from "../posting-vocabulary.js";
 import { splitPostings } from "../several-postings.js";
 import { namesCompany } from "../duplicates.js";
 import { normalizeJdSourceUrl } from "../source.js";
+import { headLayout } from "./head-layouts.js";
 import { boardLinkOf } from "./board-link.js";
-import { boardAnswer, readBoardPage } from "./board-page.js";
+import { boardAnswer, readBoardPage, spelledLike } from "./board-page.js";
 import type { JobPage } from "./job-page-types.js";
 import { jobsOnPage } from "./page-jobs.js";
 import { believed, pageNames } from "./page-names.js";
-import { CLOSED_BUT_READABLE, DESCRIBES_SEVERAL, IS_A_LIST, IS_A_LONG_LIST, JOB_PAGE_PROBLEMS, LEADS_TO_LIST, NoJobOnPageError, saysClosed, whyNoJob } from "./page-problem.js";
-import { postingText } from "./page-text.js";
+import { CLOSED_BUT_READABLE, DESCRIBES_SEVERAL, IS_A_LIST, IS_A_LONG_LIST, JOB_PAGE_PROBLEMS, LEADS_TO_LIST, NoJobOnPageError, saysClosed, whyNoJob, type JobPageProblem } from "./page-problem.js";
+import { postingText, withoutFooter } from "./page-text.js";
 import { structuredPostings, type StructuredPosting } from "./page-structured.js";
 
 /** A frame with the job in it, as career pages embed their job board. */
@@ -50,6 +52,8 @@ async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
   const framed = await framedJob(page, fetched.url, deps);
   if (framed) return { ...framed, sourceUrl: linkOf(asked, fetched.url) };
   const closed = saysClosed(page);
+  // A page that says for certain which job it is, without its description, is no list of others.
+  if (job?.title && headLayout(job.rawText.split("\n"))?.strong) throw noJob("script", page, fetched.url);
   if (jobs.length && !(closed && job)) {
     const moved = asked.pathname.replace(/\/+$/u, "") !== fetched.url.pathname.replace(/\/+$/u, "");
     return { ...EMPTY, sourceUrl: "", notice: moved ? LEADS_TO_LIST : IS_A_LIST, jobs };
@@ -57,9 +61,11 @@ async function readPage(asked: URL, deps?: PublicHttpsDeps): Promise<JobPage> {
   // Prose without any heading is still a posting when the page names its job.
   const prose = job && !closed && !page.hasPassword && job.rawText.length >= 200 && describesItself(page, job);
   if (prose) return answerOf(job, page, linkOf(asked, fetched.url));
-  throw new NoJobOnPageError(whyNoJob(page, fetched.url), {
-    url: fetched.url.toString(), title: page.title || fetched.url.hostname, text: withoutHeadingMarks(page.text),
-  });
+  throw noJob(whyNoJob(page, fetched.url), page, fetched.url);
+}
+
+function noJob(problem: JobPageProblem, page: HtmlPage, url: URL): NoJobOnPageError {
+  return new NoJobOnPageError(problem, { url: url.toString(), title: page.title || url.hostname, text: withoutHeadingMarks(page.text) });
 }
 
 interface FoundJob extends Omit<JobPage, "sourceUrl"> {
@@ -77,18 +83,27 @@ export function jobOn(page: HtmlPage, url: URL, cut = false): FoundJob | undefin
   // Two postings on one page are a list, whatever the page shows of each.
   const posting = postings.length === 1 ? postings[0] : undefined;
   const text = postingText(page);
-  const names = pageNames(page, text, url, posting);
+  const names = withoutCode(pageNames(page, text, url, posting), text, url);
   const shown = hasRequirementSections(text) ? splitRequirementLines(text) : { required: [], preferred: [] };
   const described = posting?.description ? splitRequirementLines(posting.description) : { required: [], preferred: [] };
   const count = (lines: typeof shown) => lines.required.length + lines.preferred.length;
+  // A page that lists other jobs beside this one reads as several; its own data holds only this one.
+  const crowded = Boolean(posting?.description) && splitPostings(text).length > 1 && !splitPostings(posting!.description).length;
   const complete = Boolean(posting) && count(described) > 0
-    && (cut ? count(described) >= count(shown) : count(described) > count(shown));
+    && (crowded || (cut ? count(described) >= count(shown) : count(described) > count(shown)));
   if (!names.title && !count(shown) && !count(described)) return undefined;
   return {
     title: names.title ?? "", company: names.company ?? "", location: names.location ?? "",
-    rawText: withEmployer(withoutHeadingMarks(complete ? structuredText(posting!, names) : text), names),
+    rawText: withEmployer(withoutHeadingMarks(complete ? structuredText(posting!, names, crowded ? headPay(text, names.title) : undefined) : withoutFooter(text)), names),
     ...(complete ? described : shown), complete, ...(posting?.expired ? { notice: CLOSED_BUT_READABLE } : {}),
   };
+}
+
+/** Workday writes the number of the unit that hires before its legal name: "300 Acme Japan Co., Ltd.". */
+function withoutCode(names: ReturnType<typeof pageNames>, text: string, url: URL): ReturnType<typeof pageNames> {
+  const coded = /^\d{2,5}\s+(?=\p{L})/u;
+  if (!url.hostname.endsWith(".myworkdayjobs.com") || !coded.test(names.company ?? "")) return names;
+  return { ...names, company: spelledLike(url.hostname.split(".")[0]!, text) ?? names.company!.replace(coded, "") };
 }
 
 /** The employer often stands only in the head of the page, which is not part of the posting. */
@@ -98,15 +113,27 @@ function withEmployer(text: string, { title, company }: ReturnType<typeof pageNa
   return (title && first.trim() === title ? [first, company, ...rest] : [company, first, ...rest]).join("\n");
 }
 
-function structuredText(posting: StructuredPosting, names: ReturnType<typeof pageNames>): string {
-  return [names.title, names.company, names.location, posting.pay, "", posting.description]
+/** "10-15k" alone, as a job board heads its job. */
+const SHORT_PAY = /^\d{1,3}\s*[-–~]\s*\d{1,3}\s*[kK万](?:[·•]\d{2}薪)?$/u;
+/** The pay at the head of a crowded page is this job's; its data does not always repeat it. */
+function headPay(text: string, title: string | undefined): string | undefined {
+  const lines = text.split("\n");
+  // Only at the head of the page: further down the same name heads another employer's card.
+  const at = lines.indexOf(title ?? "");
+  if (at < 0 || at > 15) return undefined;
+  return lines.slice(at, at + 4).find((line) => line.length <= 40 && (namesPay(line) || SHORT_PAY.test(line)));
+}
+
+function structuredText(posting: StructuredPosting, names: ReturnType<typeof pageNames>, pay?: string): string {
+  return [names.title, names.company, names.location, pay ?? posting.pay, "", posting.description]
     .filter((line) => line !== undefined).join("\n").trim();
 }
 
 export function answerOf({ complete: _complete, ...job }: FoundJob, page: HtmlPage, sourceUrl: string): JobPage {
   // The requirements of several jobs are not one job; each is taken from the text on its own.
   if (splitPostings(job.rawText).length) {
-    return { ...job, title: "", required: [], preferred: [], sourceUrl, notice: DESCRIBES_SEVERAL };
+    // Of several jobs no one city is this one's.
+    return { ...job, title: "", location: "", required: [], preferred: [], sourceUrl, notice: DESCRIBES_SEVERAL };
   }
   return { ...job, sourceUrl, ...(saysClosed(page) ? { notice: CLOSED_BUT_READABLE } : {}) };
 }

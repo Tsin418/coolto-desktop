@@ -8,7 +8,7 @@ import { translate, translateFormat } from "../i18n/locale";
 import FilteredOut from "./FilteredOut.vue";
 import FoundJobList from "./FoundJobList.vue";
 import { PAY_STEPS, payCurrency } from "./found-job-pay";
-import type { JobListFilter, UpdatedWithin, YearsAsked } from "./job-list-filter";
+import { apartFromPartial, type JobListFilter, type UpdatedWithin, type YearsAsked } from "./job-list-filter";
 import SearchHelp from "./SearchHelp.vue";
 import JobSourceStatus from "./JobSourceStatus.vue";
 import { sourceTrouble } from "./source-trouble";
@@ -44,7 +44,10 @@ const payOptions = computed(() => {
 });
 
 const shown = ref(60);
-watch(() => JSON.stringify(props.result?.query), () => { shown.value = 60; });
+const apart = computed(() => apartFromPartial(props.jobs));
+const partialOpen = ref(false);
+const partialShown = ref(60);
+watch(() => JSON.stringify(props.result?.query), () => { shown.value = partialShown.value = 60; partialOpen.value = false; });
 /** With no source read, "no job fits" would be untrue; the status above says what happened. */
 const trouble = computed(() => sourceTrouble(props.result?.sources ?? []));
 const unread = computed(() => trouble.value.allFailed);
@@ -63,7 +66,7 @@ const updatedOptions = computed(() => [
     <template v-if="result">
       <JobSourceStatus v-model:source="filter.source" :result="result" @open="$emit('openPage', $event)" @again="$emit('again')" />
       <div v-if="!unread" class="job-search-tools">
-        <span role="status">{{ searching ? $tf('已找到 {count} 个，还在找…', { count: jobs.length }) : $tf('{count} 个岗位', { count: jobs.length }) }}</span>
+        <span role="status">{{ searching ? $tf('已找到 {count} 个，还在找…', { count: apart.listed.length }) : $tf('{count} 个岗位', { count: apart.listed.length }) }}</span>
         <button v-if="!searching" type="button" class="repository-link-action" @click="$emit('again')">{{ $t('重新搜索') }}</button>
         <DialogSelect :model-value="filter.updated" :options="updatedOptions" :aria-label="$t('更新时间')"
           @update:model-value="filter.updated = $event as UpdatedWithin" />
@@ -76,8 +79,16 @@ const updatedOptions = computed(() => [
       <p v-if="!unread && filter.pay !== 'any'" class="job-search-pay-note">{{ $t('没写薪资或币种不同的岗位照样保留。') }}</p>
       <SearchHelp v-if="!searching && allApplied" :query="result.query" :elsewhere="result.elsewhere" :applied="allApplied"
         :failed="trouble.failed" @change="$emit('change', $event)" @again="$emit('again')" />
-      <FoundJobList v-if="jobs.length" v-model:shown="shown" :jobs="jobs" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
-        @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
+      <template v-if="jobs.length">
+        <FoundJobList v-if="apart.listed.length" v-model:shown="shown" :jobs="apart.listed" :selected-id="selectedId" :picked="picked" :label="$t('搜索结果')"
+          @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
+        <template v-if="apart.partial.length">
+          <button type="button" class="repository-link-action" :aria-expanded="partialOpen" @click="partialOpen = !partialOpen">
+            {{ $tf('还有 {count} 个只对上部分关键词', { count: apart.partial.length }) }}</button>
+          <FoundJobList v-if="partialOpen" v-model:shown="partialShown" :jobs="apart.partial" :selected-id="selectedId" :picked="picked"
+            :label="$t('只对上部分关键词的岗位')" @open="$emit('open', $event)" @pick="(id, on) => $emit('pick', id, on)" />
+        </template>
+      </template>
       <FilteredOut v-else-if="!searching && !unread && result.jobs.length" v-model:filter="filter" :jobs="result.jobs" :source-name="sourceName" />
       <div v-else-if="!searching && !unread" class="job-search-empty">
         <strong>{{ $t('没有找到符合的岗位') }}</strong>
