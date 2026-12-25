@@ -159,3 +159,16 @@ test("a job whose last day is near is a deadline, one whose last day is over is 
   assert.deepEqual(deadlines.map((item) => "job" in item ? item.job.id : item.application.id), ["today", "offer"]);
   assert.deepEqual(jobs.map((item) => item.id), ["newer", "next month", "older"]);
 });
+
+test("a page to book a time on is listed by itself until it is done", () => {
+  const link = "https://a.example/book";
+  const result = agenda({
+    applications: [application("a")],
+    reminders: [
+      reminder("soon", { link, dueAt: at(2, 18), remindAt: at(1, 9) }), reminder("open", { link, remindAt: at(1, 9) }),
+      reminder("done", { link, status: "dismissed" }),
+    ],
+  });
+  assert.deepEqual(result.booking.map((item) => item.reminder.id), ["open", "soon"]);
+  assert.deepEqual([result.deadlines, result.reminders], [[], []]);
+});
