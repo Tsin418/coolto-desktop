@@ -30,7 +30,7 @@ function why(item: BrowserFillLeftView): string {
 function state(record: BrowserFillRecordView): string {
   if (record.decision === "accepted") return translate("已接受");
   if (record.decision === "rejected") return translate("已拒绝");
-  return translate(props.reviewing ? "待审核" : "已写入");
+  return translate(props.reviewing ? "待审核" : "已填进网页，未核对");
 }
 </script>
 

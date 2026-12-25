@@ -5,6 +5,7 @@ import AgentTasksView from "../agent-tasks/AgentTasksView.vue";
 import ApplicationTrackerView from "../components/ApplicationTrackerView.vue";
 import FindJobsView from "../find-jobs/FindJobsView.vue";
 import MailUpdateDialog from "../mail/MailUpdateDialog.vue";
+import NoticeUndoBar from "../mail/NoticeUndoBar.vue";
 import MyMaterialsView from "../my-materials/MyMaterialsView.vue";
 import PasteJobHost from "../paste-job/PasteJobHost.vue";
 import { openSettings } from "../settings/open-settings";
@@ -80,6 +81,7 @@ defineExpose({ confirmLeave });
     <PasteJobHost v-if="activeView === 'today' || activeView === 'find_jobs' || applyingJobId" :shell="shell" />
     <UnfinishedChangeNotice :api="desktopApi" />
     <UnreadableRecordsNotice :api="desktopApi" />
+    <NoticeUndoBar :chat="!['today', 'find_jobs', 'tracker', 'materials', 'agent_tasks'].includes(activeView)" @open="openApplication" />
     <MailUpdateDialog v-if="notice" :api="desktopApi" :found="notice.found" @close="notice = undefined" @submit="startMailUpdate" />
   </main>
 </template>

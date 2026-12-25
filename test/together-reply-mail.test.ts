@@ -28,7 +28,7 @@ test("before an interview is confirmed, the mail that moved it is pointed at", a
     const api = {
       applications: { get: async () => applicationRecord("星河科技", { id: saved.id, jdId: null, roleName: "后端开发工程师" }), list: async () => ({ items: [] }) },
       tracker: { overview: async () => ({ interviews: [interviewRecord(round.id, { applicationId: saved.id, scheduledAt: "2099-12-28T06:00:00Z" })], notes: [], reminders: [], statusEvents: [] }) },
-      profile: { get: async () => ({ fullName: "李敏" }) }, apply: {}, notes: {}, data: { onChanged: () => () => undefined },
+      profile: { get: async () => ({ fullName: "李敏" }) }, apply: {}, notes: {}, replySources: { get: async () => undefined }, data: { onChanged: () => () => undefined },
       mailboxes: {
         state: () => box.watch.state(), found: () => box.watch.found(),
         onChanged: (listener: () => void) => { changed = listener; return () => undefined; },

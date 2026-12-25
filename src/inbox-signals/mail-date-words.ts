@@ -36,13 +36,15 @@ const PATTERNS: readonly [RegExp, (match: RegExpExecArray, sent: string) => stri
     (match, sent) => named(match[2]!, match[1], match[3], sent)],
   [/(?<!\d|\d[/.:-])(\d{1,2})\/(\d{1,2})(?![\d/])/gu,
     (match, sent) => [...yearless(match[1], match[2], sent), ...yearless(match[2], match[1], sent)]],
+  // "12-29 16:30" in a text message; "09-18" alone is a range.
+  [/(?<![\d:/.-])(\d{2})-(\d{2})(?=\s+\d{1,2}:\d{2})/gu, (match, sent) => yearless(match[1], match[2], sent)],
   // 12.29 is a date only before a weekday or a clock time; elsewhere it is a number.
   [/(?<!\d|\d[/.:-])(\d{1,2})\.(\d{1,2})(?=\s*(?:\(?(?:周|星期|礼拜)|凌晨|早|上午|中午|下午|傍晚|晚|\d{1,2}(?::|\s*点)))/gu,
     (match, sent) => yearless(match[1], match[2], sent)],
   [/大后天|后天|今[天日晚早]|明[天日晚早]|\b(?:day\s+after\s+tomorrow|today|tonight|tomorrow)\b/giu,
     (match, sent) => [addDays(sent, RELATIVE[match[0].toLowerCase().replace(/\s+/gu, " ")]!)]],
   // "3日内" is a length of time; "5号楼" and "中关村大街27号" are places.
-  [/(?<![\d月路街巷弄]|大道|\d[/.:-])(\d{1,2})\s*(?:日(?!(?:之|以)?内(?!部))|号(?!楼|大楼|办公楼|线(?![上下])|门(?!店)|厅|馆|口|院|栋|室|会议室|面试室))(?!\d)/gu,
+  [/(?<![\d月路街巷弄]|大道|\d[/.:-])(\d{1,2})\s*(?:日(?!(?:之|以)?内(?!部))|号(?!楼|大楼|办公楼|线(?![上下])|门(?!店)|厅|馆|口|院|栋|室|会议室|面试室))(?!\d(?!\d?\s*[:点时]))/gu,
     (match, sent) => dayOfMonth(Number(match[1]), sent)],
 ];
 /** "下周周四", "next week on Thursday" and "Thursday next week" name that week, not the coming Thursday. */

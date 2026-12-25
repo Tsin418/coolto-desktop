@@ -24,7 +24,9 @@ interface LibrarySources {
 }
 type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms" | "abortFill">;
 
-export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>): void {
+export function registerBrowserJobsIpc(
+  ipcMain: IpcMain, manager: JobsHost, library: () => Promise<JobLibrary>, saved: () => void = () => undefined,
+): void {
   const C = BROWSER_JOBS_CHANNELS;
   const capture = new BrowserJobCapture({
     readPage: () => manager.readOpenPage(), readLink: (url) => readJobPage(url), library,
@@ -37,8 +39,9 @@ export function registerBrowserJobsIpc(ipcMain: IpcMain, manager: JobsHost, libr
     });
   };
   handle(C.read, () => capture.read());
-  handle(C.save, (input) => capture.saveJob(parseJob(input)));
-  handle(C.saveList, (input) => capture.saveJobs(parseList(input)));
+  // A list can fail half way, so what was saved before is told as well.
+  handle(C.save, (input) => capture.saveJob(parseJob(input)).finally(saved));
+  handle(C.saveList, (input) => capture.saveJobs(parseList(input)).finally(saved));
   const on = (channel: string, run: (input: unknown) => void): void => {
     ipcMain.removeAllListeners(channel);
     ipcMain.on(channel, (event, input: unknown) => { if (event.sender === manager.shellWebContents()) run(input); });

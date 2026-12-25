@@ -6,10 +6,11 @@ import { liveEntities } from "../sync/readable-records.js";
 /**
  * The job that was created together with this application and holds nothing of its own: no
  * description, never edited, named by no resume and no other application. It goes when the
- * application goes, so a slip of the hand leaves nothing behind.
+ * application goes, so a slip of the hand leaves nothing behind. `brought`: a job known to have come
+ * with another application that is gone by now, such as the one of an earlier table import.
  */
 export function companionJob(
-  store: Pick<LocalSyncStore, "getEntity" | "listEntities">, application: LocalEntity,
+  store: Pick<LocalSyncStore, "getEntity" | "listEntities">, application: LocalEntity, brought?: string,
 ): LocalEntity | undefined {
   const jdId = application.payload.jdId;
   if (typeof jdId !== "string" || !jdId) return undefined;
@@ -20,7 +21,8 @@ export function companionJob(
   }
   const { createdAt, updatedAt, rawText, requirements, status, delivery } = job.payload;
   // Both are written in one transaction with one time; a job saved on its own has another.
-  const bare = createdAt === application.payload.createdAt && updatedAt === createdAt &&
+  const together = createdAt === application.payload.createdAt || jdId === brought;
+  const bare = together && updatedAt === createdAt &&
     typeof rawText === "string" && !rawText.trim() && !(Array.isArray(requirements) && requirements.length) &&
     status !== "archived" && !delivery;
   const named = (["application", "resume"] as const).some((type) => liveEntities(store, type)

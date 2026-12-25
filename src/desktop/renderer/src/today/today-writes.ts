@@ -16,8 +16,22 @@ export async function saveOfferDecision(applicationId: string, decision: OfferDe
   return before;
 }
 
-export async function restoreOffer(applicationId: string, offer: ApplicationOffer | null): Promise<void> {
-  await writeOffer(await desktopApi.applications.get(applicationId), offer);
+/**
+ * Takes back the answer `decided` and nothing else: terms that a notice changed since stay, and so
+ * does an answer that is no longer `decided`.
+ */
+export async function restoreOffer(
+  applicationId: string, before: ApplicationOffer | null, decided: OfferDecision,
+): Promise<void> {
+  const current = await desktopApi.applications.get(applicationId);
+  if (current.offer?.decision !== decided) return;
+  const { decidedAt: _since, ...terms } = current.offer;
+  const back: ApplicationOffer = {
+    ...terms, decision: before?.decision ?? "pending", ...before?.decidedAt ? { decidedAt: before.decidedAt } : {},
+  };
+  const empty = emptyOffer();
+  const nothing = !before && (Object.keys(empty) as (keyof typeof empty)[]).every((key) => back[key] === empty[key]);
+  await writeOffer(current, nothing ? null : back);
 }
 
 /** Every other field goes back exactly as stored; the form's clock would cut the seconds off. */

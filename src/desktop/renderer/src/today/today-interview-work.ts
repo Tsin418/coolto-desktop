@@ -34,15 +34,22 @@ export async function outcomeWork({ application, interview }: Ended, outcome: In
 
 const OFFER_WAIT_DAYS = 7;
 
-/** After the last round: a reminder of the user's own, so the answer is not forgotten. */
-export async function awaitOfferWork(applicationId: string, round: string, now = Date.now()): Promise<TodayDone> {
+/**
+ * After the last round: a reminder of the user's own, so the answer is not forgotten. Its button took
+ * the place of the one that took "passed" back, so `recorded` is taken back together with it.
+ */
+export async function awaitOfferWork(
+  applicationId: string, round: string, recorded?: () => Promise<void>, now = Date.now(),
+): Promise<TodayDone> {
   const id = await saveNewReminder(applicationId, {
     interviewRoundId: round, title: translate("问一下 Offer 的结果"), status: "scheduled", deliveredAt: null,
     remindAt: new Date(now + OFFER_WAIT_DAYS * 86_400_000).toISOString(),
   });
   return {
-    text: translateFormat("{count} 天后提醒你问结果", { count: OFFER_WAIT_DAYS }),
-    undo: () => deleteReminder(id),
+    text: translateFormat(recorded ? "已记为通过，{count} 天后提醒你问结果。撤销会一起撤回" : "{count} 天后提醒你问结果",
+      { count: OFFER_WAIT_DAYS }),
+    // The reminder first; a step that could not be taken back stays for the next 撤销.
+    undo: undoAll([...recorded ? [recorded] : [], () => deleteReminder(id)]),
   };
 }
 

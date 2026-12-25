@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
@@ -16,6 +16,9 @@ const realPlatform = process.platform;
 const asked: Array<{ message: string; buttons: string[]; cancelId: number }> = [];
 let answers: number[] = [];
 let quits = 0;
+/** Every effect a press can have says so here; a test waits for that, not for a while. */
+const effects = new EventEmitter();
+const happened = () => { effects.emit("effect"); };
 
 class FakeTray {
   public setToolTip(): void {}
@@ -25,7 +28,7 @@ class FakeTray {
   public isDestroyed(): boolean { return false; }
 }
 const app = Object.assign(new EventEmitter(), {
-  getPath: () => userData, quit: () => { quits += 1; },
+  getPath: () => userData, quit: () => { quits += 1; happened(); },
 });
 app.setMaxListeners(0);
 (globalThis as Record<string, unknown>).__closeToTrayStub = {
@@ -33,6 +36,7 @@ app.setMaxListeners(0);
   dialog: {
     showMessageBox: async (_window: unknown, options: typeof asked[number]) => {
       asked.push(options);
+      happened();
       return { response: answers.shift() ?? options.cancelId };
     },
   },
@@ -61,28 +65,31 @@ beforeEach(async () => {
 class FakeWindow extends EventEmitter {
   public visible = true;
   public readonly webContents = Object.assign(new EventEmitter(), { send: () => {}, isDestroyed: () => false });
-  public hide(): void { this.visible = false; }
+  public hide(): void { this.visible = false; happened(); }
   public show(): void { this.visible = true; }
   public isDestroyed(): boolean { return false; }
   public isFullScreen(): boolean { return false; }
-  public setAlwaysOnTop(): void {}
+  /** The shell calls it once it has read the saved choice. */
+  public setAlwaysOnTop(): void { this.emit("choice-read"); }
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
-/** A busy machine needs more than a fixed pause for the file with the choice. */
+/** The limit is only there to end a press that leads nowhere; one that works never waits for it. */
 async function reached(done: () => boolean): Promise<void> {
-  for (let waited = 0; !done() && waited < 200; waited += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+  const signal = AbortSignal.timeout(60_000);
+  while (!done()) await once(effects, "effect", { signal });
+  // What follows the effect without waiting for the disk, such as closing the question.
+  await new Promise((resolve) => setImmediate(resolve));
 }
 async function open() {
   const window = new FakeWindow();
+  const read = once(window, "choice-read");
   const shell = attachDesktopWindowShell(window as unknown as BrowserWindow);
   const guard = new WindowCloseGuard(window as unknown as BrowserWindow, () => !shell.isQuitting(),
     () => shell.cancelQuit(), () => app.quit(), shell);
-  await settle();
-  /** `done`: what this press leads to, when something is to happen. */
-  const pressX = async (done = () => true) => {
+  await read;
+  /** `done`: what this press leads to. */
+  const pressX = async (done: () => boolean) => {
     window.emit("close", { preventDefault: () => {} });
-    await settle();
     await reached(done);
   };
   return { window, shell, guard, pressX };
@@ -133,10 +140,12 @@ test("leaving the question open keeps the window, and it is asked again", async 
 
 test("macOS hides without a word: the red button and Cmd+Q mean what they always do", async () => {
   on("darwin");
-  await writeFile(prefsPath, JSON.stringify({ closeToTray: false }));
-  const { pressX, window } = await open();
-  await pressX(() => !window.visible);
-  assert.deepEqual([window.visible, asked.length, quits], [false, 0, 0]);
+  for (const choice of [{}, { closeToTray: false }]) {
+    await writeFile(prefsPath, JSON.stringify(choice));
+    const { pressX, window } = await open();
+    await pressX(() => !window.visible || asked.length > 0);
+    assert.deepEqual([window.visible, asked.length, quits], [false, 0, 0]);
+  }
 });
 
 test("quitting on X still asks about resume changes first", async () => {

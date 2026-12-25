@@ -39,8 +39,8 @@ export function registerCalendarIpc(
   });
   ipcMain.handle("calendar:open-interview-file", async (_event, value: unknown) =>
     (await calendar()).files.open(interviewInput(value)));
-  ipcMain.handle("calendar:linked-interviews", async (_event, value: unknown) =>
-    (await calendar()).events.linkedInterviews(id(value, "applicationId")));
+  ipcMain.handle("calendar:linked-interviews", async (_event, value: unknown, since: unknown) =>
+    (await calendar()).events.linkedInterviews(id(value, "applicationId"), since === undefined || since === null ? undefined : id(since, "since")));
   ipcMain.handle("calendar:release-deleted", async (_event, value: unknown) => {
     const input = record(value, ["applicationId", "removeEvents"]);
     if (typeof input.removeEvents !== "boolean") throw new Error("removeEvents 必须是布尔值");

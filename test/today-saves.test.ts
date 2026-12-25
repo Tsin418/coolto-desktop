@@ -416,7 +416,7 @@ test("answering an offer from today keeps the referral, the code, the daily pay 
   assert.ok(declined.offer.decidedAt);
   // Kept beside the offer: a build without the field refuses an offer that has it, and hides the application.
   assert.equal((world.store.getEntity("application", id)!.payload.offer as Record<string, unknown>).decidedAt, undefined);
-  await writes.restoreOffer(id, offer);
+  await writes.restoreOffer(id, offer, "declined");
   const back = await world.applications.getApplication(id);
   assert.deepEqual([kept(back), back.offer], [kept(before), before.offer]);
   world.store.close();
@@ -494,6 +494,24 @@ test("a folded list of what to wrap up is shown first and only then closed", asy
   world.store.close();
 });
 
+test("a reminder for the offer that was not saved leaves \"passed\" there to be taken back", async () => {
+  const world = await setup();
+  const id = await world.apply("云帆", DAY);
+  await world.interview(id, -5);
+  const page = await open();
+  await page.click("通过");
+  world.app.fails = (channel) => channel === "reminders:prepare-create";
+  await page.click("等 Offer，7 天后提醒我");
+  await until(() => page.has("没有写入"));
+  // Closing the message brings back the bar with its 撤销.
+  page.root.byTag("button").find((button) => button.props["aria-label"] === "关闭")!.props.onClick({});
+  await settle();
+  await page.click("撤销");
+  assert.deepEqual(await world.statuses(), ["云帆 applied"]);
+  page.unmount();
+  world.store.close();
+});
+
 test("after a pass, waiting for the offer leaves a reminder that can be taken back", async () => {
   const world = await setup();
   const id = await world.apply("云帆", DAY);
@@ -501,12 +519,15 @@ test("after a pass, waiting for the offer leaves a reminder that can be taken ba
   const page = await open();
   await page.click("通过");
   await page.click("等 Offer，7 天后提醒我");
-  await until(() => page.has("7 天后提醒你问结果"));
+  await until(() => page.has("已记为通过，7 天后提醒你问结果。撤销会一起撤回"));
   const [reminder] = await world.reminders.list(id);
   assert.equal(reminder.title, "问一下 Offer 的结果");
   assert.equal(Math.round((Date.parse(reminder.remindAt) - Date.now()) / (DAY * HOUR)), 7);
   await page.click("撤销");
+  // Both steps: the reminder, and "passed" itself.
   assert.deepEqual(await world.reminders.list(id), []);
+  assert.deepEqual((await world.interviews.list(id)).map((item: { status: string }) => item.status), ["scheduled"]);
+  assert.deepEqual(await world.statuses(), ["云帆 applied"]);
   page.unmount();
   world.store.close();
 });

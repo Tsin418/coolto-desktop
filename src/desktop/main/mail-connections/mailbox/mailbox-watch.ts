@@ -8,8 +8,9 @@ import type { InboxMessagePayloadV1 } from "../../../../inbox-signals/inbox-sign
 import { looksLikePassword, mailboxAccount, signIn } from "../../../../inbox-signals/mailbox/mail-services.js";
 import { worthReading, type NoticeClock } from "../../../../inbox-signals/mailbox/mailbox-notice.js";
 import type { FoundNoticeView, MailboxConnectResult, MailboxInput, MailboxState } from "../../../shared/types/mailboxes.js";
-import type { NoticeCheckView } from "../../../shared/types/notices.js";
-import { addNotice, presentNotice, settle } from "./found-notices.js";
+import type { NoticeCheckView, NoticeUndoResult } from "../../../shared/types/notices.js";
+import { FoundList } from "./found-list.js";
+import { addNotice, presentNotice } from "./found-notices.js";
 import { mailboxState, savedMailboxes, trimmed, type MailboxStore, type SavedMailbox, type SavedMailboxes, type SavedNotice } from "./mailbox-state.js";
 
 const EVERY_MS = 20 * 60_000;
@@ -42,8 +43,14 @@ export class MailboxWatch {
   #connecting: AbortController | undefined;
   readonly #asked = new Map<string | undefined, Promise<MailboxState>>();
   readonly #nextLook = new Map<string, number>();
+  readonly #list: FoundList;
 
-  public constructor(private readonly input: MailboxWatchInput) {}
+  public constructor(private readonly input: MailboxWatchInput) {
+    this.#list = new FoundList({
+      state: () => this.#state(), save: (state, tell) => this.#save(state, tell),
+      now: () => input.clock().now, present: (notices) => this.#present(notices),
+    });
+  }
 
   public async state(): Promise<MailboxState> {
     return mailboxState(await this.#state(), this.#running !== undefined);
@@ -110,6 +117,7 @@ export class MailboxWatch {
     state.found = state.found.filter((item) => item.mailboxId !== id);
     state.settled = state.settled.filter((item) => item.mailboxId !== id);
     this.#nextLook.delete(id);
+    this.#list.forget(id);
     await this.#save(state);
     return this.state();
   }
@@ -119,29 +127,11 @@ export class MailboxWatch {
     return this.state();
   }
 
-  /** The found notices that still are news. Those the tracker knows by now are taken off for good. */
-  public async found(): Promise<FoundNoticeView[]> {
-    const state = await this.#state();
-    const views = await this.#present([...state.found]);
-    const left = state.found.filter((item) => views.some(({ notice, view }) => notice === item && !view));
-    if (left.length > 0) {
-      settle(state, left, this.input.clock().now);
-      await this.#save(state, false);
-    }
-    return views.flatMap(({ view }) => view ? [view] : [])
-      .sort((one, other) => other.receivedAt.localeCompare(one.receivedAt));
-  }
-
-  public async text(id: string): Promise<string> {
-    const notice = (await this.#state()).found.find((item) => item.id === id);
-    if (!notice) throw new Error("这条通知已经处理过了");
-    return notice.text;
-  }
-
-  public async dismiss(id: string): Promise<void> {
-    const state = await this.#state();
-    settle(state, state.found.filter((item) => item.id === id), this.input.clock().now);
-    await this.#save(state);
+  public found(): Promise<FoundNoticeView[]> { return this.#list.list(); }
+  public text(id: string): Promise<string> { return this.#list.text(id); }
+  public dismiss(id: string): Promise<void> { return this.#list.dismiss(id); }
+  public takeBack(id: string | undefined, undo: () => Promise<NoticeUndoResult>): Promise<NoticeUndoResult> {
+    return this.#list.takeBack(id, undo);
   }
 
   /** Ends every connection; what has been read so far is kept. */

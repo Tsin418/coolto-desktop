@@ -1,7 +1,7 @@
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
-import { createRenderer } from "vue";
+import { createRenderer, toRaw } from "vue";
 
 /**
  * Loads real renderer components under node --test: the listed .vue files compile for
@@ -75,7 +75,8 @@ export class FakeNode {
   public focus(): void { this.focused += 1; }
   public getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
   public scrolled = 0;
-  public scrollIntoView(): void { this.scrolled += 1; }
+  /** Vue hands out its template refs as read-only. */
+  public scrollIntoView(): void { toRaw(this).scrolled += 1; }
   public contains(other: unknown): boolean { return this.find((node) => node === other).length > 0; }
   public get textContent(): string { return this.text; }
   public scrollTo(): void { /* nothing to see here */ }

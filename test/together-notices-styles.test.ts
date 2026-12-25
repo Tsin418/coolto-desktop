@@ -26,3 +26,11 @@ test("a job just saved and a refused click stand above the waiting queue and the
     assert.doesNotMatch(rule, /bottom:/, path);
   }
 });
+
+test("the undo of a notice stands in the middle of its page, and beside open details, not under them", async () => {
+  const bar = await css("mail/NoticeUndoBar.vue");
+  assert.match(bar, /\.main-workspace:has\(> \.notice-undo\) \{ position: relative; \}/);
+  const level = (text: string, rule: RegExp) => Number(rule.exec(text)![1]);
+  const beside = /:has\(\.tracker-detail-panel\) > \.notice-undo:not\(\.in-chat\) \{ z-index: (\d+); margin-left: 20px; max-width: [^;]+470px\)\); \}/;
+  assert.ok(level(bar, beside) > level(await css("styles/tracker-forms.css"), /^\.tracker-detail-panel \{[^}]*z-index: (\d+);/m));
+});

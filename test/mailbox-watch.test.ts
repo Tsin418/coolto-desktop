@@ -284,7 +284,7 @@ test("the list tells the address a mail came from, whatever the mail calls itsel
     const found = (await box.watch.found()).sort((one, other) => one.sender.localeCompare(other.sender));
     // A cancellation that is not clear must not look like an invitation.
     assert.deepEqual(found.map(({ sender, kind, unclear }) => [sender, kind, unclear]),
-      [["hr@changfeng.example", "canceled", true], ["hr@evil.example", "interview", false], ["hr@yunfan.example", "changed", true]]);
+      [["hr@changfeng.example", "canceled", true], ["hr@evil.example", "interview", false], ["hr@yunfan.example", "changed", false]]);
   } finally { await box.close(); }
 });
 

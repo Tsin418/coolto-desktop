@@ -47,6 +47,7 @@ page.window = {
     applications: {
       prepareCreate: async ({ companyName }: any) => { const step = deferred<void>(); steps.push(step); await step.promise; return { id: companyName, duplicate: null }; },
       executeProposal: async (id: string) => { created.push(id); return { id }; }, get: async () => ({ updatedAt: "t", status: "applied" }),
+      importBatches: { list: async () => [], record: async () => undefined, forget: async () => undefined },
     },
     tracker: { detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }) },
   },

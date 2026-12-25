@@ -5,6 +5,7 @@ import { referralFor } from "../../../../apply/referral";
 import { referralFields, withChosenResume } from "../apply/apply-ways";
 import { recordAtOnce } from "../browser/record-at-once";
 import { useBrowserAppRequests } from "../browser/use-browser-app-requests";
+import { moveOldSources } from "../reply/reply-memory";
 import {
   onOpenProfileDialog,
   type ProfileDialogRequest,
@@ -149,6 +150,7 @@ export function useAppLifecycle(
     void focusComposer();
   }
   onMounted(() => {
+    void moveOldSources(shell.desktopApi);
     window.addEventListener("keydown", onShortcut);
     unsubscribeSettings = onOpenSettings(openSettingsAt);
     unsubscribeProfile = onOpenProfileDialog((request) =>

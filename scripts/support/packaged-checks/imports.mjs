@@ -8,8 +8,13 @@ export async function importFile(run, kind, path, lines) {
   // The words of an answer are there before it ends, and a file cannot be added until then.
   await freeComposer(run);
   await app.dropFile("[data-testid=chat-composer-surface]", path);
-  await app.until("the attachment", "Boolean(document.querySelector('[data-testid=chat-composer-attachment]'))");
-  await ask(run, ASK[kind], CARD);
+  if (kind === "pdf") {
+    // The first resume is sorted out at once: nothing is typed or sent.
+    await app.until("the card for the dropped resume", CARD, 60_000);
+  } else {
+    await app.until("the attachment", "Boolean(document.querySelector('[data-testid=chat-composer-attachment]'))");
+    await ask(run, ASK[kind], CARD);
+  }
   const lost = lines.filter((line) => !plain(model.seen.parsed[kind] ?? "").includes(plain(line)));
   if (lost.length) {
     throw new Error(`${lost.length} of ${lines.length} sentences were not read from ${path}.\nRead: ${model.seen.parsed[kind]?.slice(0, 1500)}`);

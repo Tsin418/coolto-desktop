@@ -1,4 +1,5 @@
 import type { ApplicationOffer } from "../../../tracker/offer.js";
+import type { InterviewType } from "../../../tracker/child-types.js";
 import type { ApplicationStatus } from "../../../tracker/types.js";
 import type { NewApplicationNames } from "../../../inbox-signals/mail-update-types.js";
 
@@ -9,6 +10,8 @@ export interface NoticeCheckRequest {
   text: string;
   /** What the user picked or typed; left out, the notice itself tells. */
   target?: NoticeTarget;
+  /** The saved interview the user picked, or "new" for one that is not recorded yet. */
+  round?: string;
 }
 
 export interface NoticeApplicationView {
@@ -21,7 +24,7 @@ export interface NoticeApplicationView {
 /** `doubt`: why only the Agent can read this notice. */
 export type NoticeCheckView = {
   recognized: false;
-  doubt: "kind" | "time" | "length" | "round";
+  doubt: "kind" | "time" | "length" | "round" | "old" | "sides" | "ampm" | "open";
 } | {
   recognized: true;
   /** Every saved application, those the notice names first. */
@@ -34,10 +37,48 @@ export type NoticeCheckView = {
   update: { id: string; facts: { label: string; value: string }[]; warnings: string[] } | null;
   /** Of an offer notice: the terms to check and correct before saving, on top of what is stored. */
   offer?: { values: ApplicationOffer; periodUnknown: boolean };
+  /** The saved interviews the notice may be about; the user says which one. */
+  pick?: NoticeRoundPick;
   /** Why nothing can be saved for this application. */
   problem: string | null;
   /** Of a mail found in a mailbox: the application has all it says. */
   known?: boolean;
 };
 
-export interface NoticeSaveResult extends NewApplicationNames { applicationId: string }
+export interface NoticeRoundOption {
+  /** The id of a saved interview, or "new". */
+  value: string;
+  /** As the tracker shows it; null for "new". */
+  round: number | null;
+  interviewType: InterviewType | null;
+  companyName: string;
+  /** The saved time, as a clock in this computer's zone; null when none was saved. */
+  from: string | null;
+  /** What it becomes; null for a cancellation, or when the saved round tells no time. */
+  to: string | null;
+}
+
+export interface NoticeRoundPick {
+  why: "same_round" | "unsure" | "old_time" | "gone";
+  canceled: boolean;
+  /** Of a mail found in a mailbox: it arrived before the last change of one of these interviews. */
+  older?: boolean;
+  options: NoticeRoundOption[];
+}
+
+export interface NoticeSaveResult extends NewApplicationNames {
+  applicationId: string;
+  /** To take the save back with; left out when it wrote nothing that can be. */
+  undoId?: string;
+}
+
+/** What was changed after a notice was saved, so that it can no longer be taken back. */
+export type NoticeChangedPart = "status" | "application" | "interview" | "reminder" | "note" | "job" | "deleted";
+
+export type NoticeUndoResult =
+  /** The interviews that are gone again, that are back as before, and of those the ones that were called off. */
+  | { status: "undone"; applicationId: string; removed: string[]; restored: string[]; revived: string[] }
+  /** Something came after the save, so nothing was touched. */
+  | { status: "changed"; applicationId: string; parts: NoticeChangedPart[] }
+  /** Taken back already, or saved before the app was started again. */
+  | { status: "gone" };

@@ -132,6 +132,7 @@ export function createBrowserDemoApi(): DesktopApi {
     library: createDemoLibraryApi(),
     apply: createDemoApplyApi(),
     originalFiles: { saveCopy: async () => null, openCopy: async () => undefined, showCopy: async () => undefined },
+    replySources: { get: async () => undefined, remember: async () => undefined, adopt: async () => undefined },
     deliveryResumeFiles: {
       list: async () => [],
       importFile: async () => undefined,

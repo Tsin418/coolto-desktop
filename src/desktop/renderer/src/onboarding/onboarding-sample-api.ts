@@ -139,6 +139,8 @@ export function createOnboardingSampleRuntime(
       prepareTransition: blocked,
       prepareDelete: blocked,
       executeProposal: blocked, restoreDeleted: blocked, saveSheet: blocked,
+      // The sample shows no import of the real records.
+      importBatches: { list: async () => [], record: blocked, forget: blocked },
     },
     tracker: {
       detail: async () => ({ statusEvents: [], interviews: [], notes: [], reminders: [] }),

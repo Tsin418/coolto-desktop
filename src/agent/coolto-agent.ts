@@ -8,7 +8,7 @@ import { AgentRunSignal } from "./agent-run-signal.js";
 import type { CooltoAgentListener, CooltoAgentOptions, RequestInstructions } from "./coolto-agent-types.js";
 import { subscribeCooltoAgent } from "./coolto-agent-subscription.js";
 import { askAgain, isLongAnswer, keepAsCutOff, recoverFromOutputRepetition, recoverFromTurnGovernor,
-  recoveryRequiresToolCall, recoveryStreamOptions } from "./model-output-recovery.js";
+  recoveryRequiresToolCall, recoveryStreamOptions, stoppedNotFailed } from "./model-output-recovery.js";
 import { wrapResumeGenerationFollowUp } from "./internal-prompt.js";
 import { isWorthAnotherTry } from "./provider-error-message.js";
 import { StreamingOutputRepetitionGuard, type OutputRepetitionReason } from "./output-repetition-guard.js";
@@ -66,7 +66,7 @@ export class CooltoAgent {
       ...(options.shouldStopAfterTurn
         ? { shouldStopAfterTurn: options.shouldStopAfterTurn } : {}),
     });
-    this.#agent.subscribe((event) => {
+    this.#agent.subscribe((event, signal) => {
       if (event.type === "message_start" && event.message.role === "assistant") {
         this.#modelCallCount += 1;
         this.#outputRepetitionGuard.reset();
@@ -85,6 +85,7 @@ export class CooltoAgent {
         this.#agent.abort();
       }
       if (event.type === "message_end" && event.message.role === "assistant") {
+        stoppedNotFailed(event.message, signal);
         this.#modelErrorMessage = event.message.stopReason === "error"
           ? event.message.errorMessage ?? "模型调用失败"
           : undefined;

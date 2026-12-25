@@ -15,6 +15,8 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+/** Said of a deleted application; any other failure to read one does not mean that it is gone. */
+export const APPLICATION_GONE = "这条投递已不存在";
 export type ApplicationSource = "manual" | "browser" | "email" | "other";
 export type TrackerSyncStatus = "clean" | "pending" | "conflict" | "failed";
 
@@ -202,6 +204,8 @@ export interface ApplicationWriteProposal {
 export interface ApplicationDeleteHandle {
   id: string;
   job?: { title: string; company: string };
+  /** That job stays, because the user wrote a message for it. */
+  keptJob?: true;
 }
 
 export interface ApplicationTombstone {

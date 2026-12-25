@@ -19,6 +19,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   const choice = ref("");
   const companyName = ref("");
   const roleName = ref("");
+  /** The saved interview the user picked where the notice leaves it open; empty until then. */
+  const round = ref("");
   /** The terms of an offer as the user left them; typing a name must not undo a correction. */
   const offer = ref<OfferForm>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,6 +29,7 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   watch(text, (value, before) => {
     // Another notice is about another application.
     choice.value = "";
+    round.value = "";
     view.value = undefined;
     offer.value = undefined;
     schedule(Math.abs(value.length - before.length) > 1 ? 0 : TYPING_PAUSE_MS, true);
@@ -46,7 +49,9 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
     const run = latest;
     const target = first ? undefined : chosen();
     try {
-      const result = await api.mailConnections.checkNotice({ text: text.value, ...target ? { target } : {} });
+      const result = await api.mailConnections.checkNotice({
+        text: text.value, ...target ? { target } : {}, ...!first && round.value ? { round: round.value } : {},
+      });
       if (run !== latest) return;
       view.value = result;
       if (first) take(result);
@@ -73,7 +78,8 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
   }
 
   /** Another application has terms of its own stored. */
-  function choose(value: string): void { choice.value = value; offer.value = undefined; schedule(0); }
+  function choose(value: string): void { choice.value = value; round.value = ""; offer.value = undefined; schedule(0); }
+  function pickRound(value: string): void { round.value = value; schedule(0); }
   function rename(field: "companyName" | "roleName", value: string): void {
     (field === "companyName" ? companyName : roleName).value = value;
     schedule(TYPING_PAUSE_MS);
@@ -94,15 +100,19 @@ export function useNoticeCheck(api: Pick<DesktopApi, "mailConnections">, text: R
       // What can be saved now may be something else, so it is read again; the reason stays.
       const run = latest += 1;
       await check(false);
-      if (run === latest) error.value ??= reason;
+      // That the picked interview is gone is what the question above the choices says by itself.
+      const gone = view.value?.recognized && view.value.pick?.why === "gone";
+      if (run === latest && !gone) error.value ??= reason;
       return undefined;
     } finally { saving.value = false; }
   }
 
   const withTerms = (): boolean => Boolean(view.value?.recognized && view.value.offer && offer.value);
+  /** Reads the same text again, such as after a save was taken back; what the user picked stays. */
+  const recheck = (): void => { round.value = ""; schedule(0); };
   /** A salary without its month or year cannot be saved. */
   const offerMissing = (): boolean => withTerms() && !offerOf(offer.value!);
   const ready = computed(() => Boolean(view.value?.recognized && view.value.update) && !checking.value &&
     !saving.value && !offerMissing());
-  return { view, checking, saving, error, choice, companyName, roleName, offer, ready, choose, rename, save };
+  return { view, checking, saving, error, choice, companyName, roleName, round, offer, ready, choose, pickRound, rename, save, recheck };
 }

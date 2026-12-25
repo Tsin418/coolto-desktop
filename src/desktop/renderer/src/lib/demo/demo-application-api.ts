@@ -101,6 +101,7 @@ export function createDemoApplicationApi(now: Date): DesktopApi["applications"] 
     },
     restoreDeleted: async (): Promise<never> => { throw new Error("Demo 不支持撤销删除"); },
     saveSheet: async () => null,
+    importBatches: { list: async () => [], record: async () => undefined, forget: async () => undefined },
     prepareDelete: async (applicationId) => {
       find(applicationId);
       const id = crypto.randomUUID();

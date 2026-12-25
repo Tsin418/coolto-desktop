@@ -26,7 +26,8 @@ export function accountLocalPaths(
   return [
     ...["conversations", "resume-drafts", "agent-harness", "agent-evidence",
       "calendar-links", "calendar-files", "mail-connections", "delivery-resume-files",
-      "managed-resume-uploads", "onboarding-demo", "apply-drafts", "job-search"]
+      "managed-resume-uploads", "onboarding-demo", "apply-drafts", "job-search",
+      "sheet-import", "reply-sources"]
       .map((rootName) => ({ rootName, path: join(root, rootName, scope), kind: "directory" as const })),
     { rootName: "sync", path: join(root, "sync", syncScopeKey(apiBaseUrl, ownerId)), kind: "directory" },
     { rootName: "materials", path: join(root, "materials", syncScopeKey(apiBaseUrl, ownerId)), kind: "directory" },

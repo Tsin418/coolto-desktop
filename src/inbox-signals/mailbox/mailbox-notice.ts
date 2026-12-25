@@ -25,8 +25,9 @@ export interface MailNotice {
   /** When it takes place; for a test without a fixed time, until when it can be taken. */
   at: string | null;
   due: boolean;
-  /** Days a cancellation names. */
+  /** Days a cancellation names, or the old day of a moved interview. */
   days: string[];
+  round?: number;
 }
 export interface NoticeClock { now: number; deviceZone: string; language: MailTextLanguage }
 
@@ -67,7 +68,9 @@ export function noticeText(mail: InboxMessagePayloadV1, companies: readonly stri
 export function readMailNotice(text: string, clock: NoticeClock): MailNotice | null {
   const { update, names, about } = readNotice(text, clock);
   const base = {
-    unclear: false, companyName: names.companyName ?? "", roleName: names.roleName ?? "", at: null, due: false, days: about.days,
+    unclear: false, companyName: names.companyName ?? "", roleName: names.roleName ?? "", at: null, due: false,
+    days: update?.change === "interview_changed" ? about.move?.from.days ?? [] : about.days,
+    ...about.roundNumber ? { round: about.roundNumber } : {},
   };
   // "You passed the screening, pick a time for the interview" is an invitation without a time.
   if (!update || update.change === "screening" && !update.deadline) {
@@ -146,8 +149,10 @@ export function replaces(later: MailNotice, earlier: MailNotice, clock: NoticeCl
   if (!["interview", "changed"].includes(earlier.kind) || earlier.due || !shortName(later.companyName) ||
       shortName(later.companyName) !== shortName(earlier.companyName)) return false;
   if (later.roleName && earlier.roleName && comparable(later.roleName) !== comparable(earlier.roleName)) return false;
+  // "Put off by an hour" needs the interview it counts from, and a changed "二面" is not the "一面" before it.
+  if (later.kind === "changed" && !later.at || later.round && earlier.round && later.round !== earlier.round) return false;
   const day = earlier.at ? wallTimeOf(earlier.at, clock.deviceZone).slice(0, 10) : null;
-  return later.kind === "changed" || !day || later.days.length === 0 || later.days.includes(day);
+  return !day || later.days.length === 0 || later.days.includes(day);
 }
 
 function shortName(companyName: string): string {

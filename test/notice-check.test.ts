@@ -28,7 +28,8 @@ test("a notice about a saved application is shown and saved without a model", as
   });
   assert.equal((await interviews.list(saved.id)).length, 0, "nothing is written before Save");
 
-  assert.deepEqual(await notices.save(view.update!.id), { applicationId: saved.id, companyName: "星河科技有限公司", roleName: "数据分析师" });
+  assert.deepEqual(await notices.save(view.update!.id),
+    { applicationId: saved.id, companyName: "星河科技有限公司", roleName: "数据分析师", undoId: view.update!.id });
   assert.equal((await applications.getApplication(saved.id)).status, "interviewing");
   assert.equal((await interviews.list(saved.id))[0]!.scheduledAt, "2026-12-28T06:00:00.000Z");
   assert.equal((await reminders.list(saved.id))[0]!.title, "确认是否参加面试 · 2026-12-26 18:00");
@@ -79,8 +80,8 @@ test("a changed or canceled interview needs exactly one saved round", async () =
   await interview(saved.id, "2026-12-28T15:00", 2);
   for (const text of ["【星河科技】原定的面试取消，抱歉。", "【星河科技】邀请您12月29日10:00参加二面"]) {
     const view = seen(await notices.check({ text }));
-    assert.deepEqual([view.target, view.update], [{ applicationId: saved.id }, null], "another application can still be chosen");
-    assert.match(view.problem!, /对不上，请交给助手/u);
+    assert.deepEqual([view.target, view.update], [{ applicationId: saved.id }, null], "nothing before the user chose");
+    assert.ok(view.pick!.options.length >= 2, text);
   }
 });
 

@@ -1,4 +1,5 @@
 import type { InterviewInput, InterviewRound, Reminder, ReminderInput } from "./child-types.js";
+import { resolveInstant } from "./zoned-instant.js";
 
 export interface FollowedReminder {
   reminder: Reminder;
@@ -12,8 +13,8 @@ export interface FollowedReminder {
  * One with a deadline of its own stays where it is.
  */
 export function followInterview(
-  current: Pick<InterviewRound, "id" | "scheduledAt" | "status">,
-  next: Pick<InterviewInput, "scheduledAt" | "status">,
+  current: Pick<InterviewRound, "id" | "scheduledAt" | "timezone" | "status">,
+  next: Pick<InterviewInput, "scheduledAt" | "timezone" | "status">,
   reminders: readonly Reminder[],
   now: number,
   /** The reminders that calling the interview off closed; unknown for one called off by an older version. */
@@ -26,8 +27,9 @@ export function followInterview(
       .map((item) => ({ reminder: item, input: { ...inputOf(item), status: "canceled" }, change: "closed" }));
   }
   const back = current.status === "canceled" && next.status === "scheduled";
+  // A notice writes the new time as a clock in the zone of the interview, not in that of this computer.
   const delta = next.status === "scheduled" && current.scheduledAt && next.scheduledAt
-    ? Date.parse(next.scheduledAt) - Date.parse(current.scheduledAt) : 0;
+    ? resolveInstant(next.scheduledAt, next.timezone) - resolveInstant(current.scheduledAt, current.timezone) : 0;
   return own.flatMap((item): FollowedReminder[] => {
     // One the user canceled before the interview was called off stays canceled.
     const reopened = back && item.status === "canceled" && (!closed || closed.includes(item.id));

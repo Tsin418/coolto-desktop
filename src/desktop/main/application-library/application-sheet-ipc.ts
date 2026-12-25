@@ -1,13 +1,20 @@
-/** Writes the exported table where the user says. The window never learns the folder. */
+/** Writes the exported table where the user says, and keeps the latest imports. The window never learns a folder. */
 import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { app, dialog, type BrowserWindow, type IpcMain } from "electron";
 
 import { dayText } from "../../../tracker/sheet/dates.js";
+import { isImportedItem, MAX_IMPORT_ITEMS } from "../../../tracker/sheet/import-batches.js";
+import type { SheetImportItem } from "../../shared/types.js";
 import { hostText } from "../host-language.js";
+import type { UserServicesResolver } from "../user-services.js";
+import { electronSheetImportBatches } from "./electron-sheet-import-batches.js";
+import type { SheetImportBatchStore } from "./sheet-import-batch-store.js";
 
-export const APPLICATION_SHEET_IPC_CHANNELS = ["applications:save-sheet"] as const;
+export const APPLICATION_SHEET_IPC_CHANNELS = [
+  "applications:save-sheet", "applications:import-batches", "applications:record-import", "applications:forget-import",
+] as const;
 
 const MAX_SHEET_CHARACTERS = 20_000_000;
 
@@ -18,7 +25,47 @@ export function parseSheetContent(value: unknown): string {
   return value;
 }
 
-export function registerApplicationSheetIpc(ipcMain: IpcMain, window: BrowserWindow): void {
+export function parseImportRecord(value: unknown): { batchId: string; item: SheetImportItem } {
+  const { batchId, item } = (value ?? {}) as { batchId?: unknown; item?: unknown };
+  if (!isImportedItem(item)) throw new Error("导入记录不合法");
+  const { id, label, stamp, job } = item;
+  return { batchId: parseBatchId(batchId), item: { id, label, stamp, ...(job ? { job } : {}) } };
+}
+
+export function parseImportForget(value: unknown): { batchId: string; ids: string[] } {
+  const { batchId, ids } = (value ?? {}) as { batchId?: unknown; ids?: unknown };
+  if (!Array.isArray(ids) || ids.length > MAX_IMPORT_ITEMS || !ids.every((id) => typeof id === "string" && id.length <= 200)) {
+    throw new Error("导入记录不合法");
+  }
+  return { batchId: parseBatchId(batchId), ids: ids as string[] };
+}
+
+function parseBatchId(value: unknown): string {
+  if (typeof value !== "string" || !/^[0-9a-f-]{36}$/u.test(value)) throw new Error("导入记录不合法");
+  return value;
+}
+
+export function registerApplicationSheetIpc(
+  ipcMain: IpcMain, window: BrowserWindow, services: Pick<UserServicesResolver, "get" | "isOpen">,
+): void {
+  let made: { owner: object; store: SheetImportBatchStore } | undefined;
+  const batches = async (): Promise<SheetImportBatchStore> => {
+    const owner = await services.get();
+    if (made?.owner !== owner) {
+      made = { owner, store: electronSheetImportBatches(owner.apiBaseUrl, owner.ownerId, () => services.isOpen(owner)) };
+    }
+    return made.store;
+  };
+  ipcMain.handle("applications:import-batches", async () => (await batches()).list());
+  ipcMain.handle("applications:record-import", async (_event, raw: unknown) => {
+    const { batchId, item } = parseImportRecord(raw);
+    return (await batches()).record(batchId, item);
+  });
+  ipcMain.handle("applications:forget-import", async (_event, raw: unknown) => {
+    const { batchId, ids } = parseImportForget(raw);
+    return (await batches()).forget(batchId, ids);
+  });
+
   ipcMain.handle("applications:save-sheet", async (_event, raw: unknown) => {
     const content = parseSheetContent(raw);
     const result = await dialog.showSaveDialog(window, {

@@ -93,7 +93,7 @@ export const commonMessages: Record<string, string> = {
   "仅本机": "This device only",
   "有未保存的修改": "Unsaved changes",
   "冲突": "Conflict",
-  "已写入": "Saved",
+  "已填进网页，未核对": "Filled in, not checked",
   "本地保存失败": "Local save failed",
   "已自动保存到本地": "Automatically saved locally",
   "已自动保存到本地 · 尚未保存到简历库": "Autosaved locally · Not saved to the resume library",

@@ -5,7 +5,7 @@ import { join } from "node:path";
 const STORES = [
   "agent-evidence", "agent-harness", "ai-provider", "ai-usage", "apply-drafts", "calendar-links", "conversations",
   "delivery-resume-files", "job-search", "local-desktop", "local-desktop-copy", "mail-connections", "materials",
-  "onboarding", "resume-drafts", "sync",
+  "onboarding", "reply-sources", "resume-drafts", "sheet-import", "sync",
 ];
 /**
  * Exactly what those stores call it: "<file>.<uuid>.tmp", in the material library "<file>.<16 hex>.tmp".
