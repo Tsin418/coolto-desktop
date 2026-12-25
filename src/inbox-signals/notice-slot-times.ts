@@ -80,7 +80,9 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
       if (instants.length > 1) found.zoneOpen = true;
       const minutes = span ? told : length ?? told;
       for (const instant of instants) {
-        const offered = { instant, ...zone ? { theirs: `${wall.slice(11)} ${zone.words}` } : {}, ...minutes ? { minutes } : {} };
+        // "11:00 CET" in summer is two instants; each says which offset it takes.
+        const offset = instants.length > 1 ? ` (${offsetName(wall, instant)})` : "";
+        const offered = { instant, ...zone ? { theirs: `${wall.slice(11)} ${zone.words}${offset}` } : {}, ...minutes ? { minutes } : {} };
         const until = span ? instant + length! * 60_000 : undefined;
         if (until ? until > now : instant > now) (until ? found.windows : found.times).push({ ...offered, ...until ? { until } : {} });
       }
@@ -91,6 +93,12 @@ export function offeredTimes(own: string, times: readonly MailTime[], input: {
   found.times = unique(found.times);
   found.windows = unique(found.windows);
   return found;
+}
+
+/** "UTC+2": how far the written clock is ahead of the instant taken for it. */
+function offsetName(wall: string, instant: number): string {
+  const hours = (Date.parse(`${wall}Z`) - instant) / 3_600_000;
+  return `UTC${hours < 0 ? "-" : "+"}${Math.abs(hours)}`;
 }
 
 function meet(one: MailTime, other: MailTime, deviceZone: string): boolean {
