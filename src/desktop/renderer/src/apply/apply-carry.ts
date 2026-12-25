@@ -1,4 +1,4 @@
-import type { ApplyResumeChoice, ApplyWay, JobRepositoryJd } from "../../../shared/types.js";
+import type { ApplyResumeChoice, ApplyWay } from "../../../shared/types.js";
 import type { ApplyResumeOption } from "./apply-resume-options.js";
 import { suggestedWay } from "./apply-ways.js";
 
@@ -23,9 +23,7 @@ export function keptCarried(before: ApplyCarried, used: ApplyCarried): ApplyCarr
 }
 
 /** An address in the posting or a chat site says how; otherwise the choice made for the job before. */
-export function nextWay(job: Pick<JobRepositoryJd, "sourceUrl" | "delivery">, carried: ApplyWay | undefined): ApplyWay {
+export function nextWay(job: Parameters<typeof suggestedWay>[0], carried: ApplyWay | undefined): ApplyWay {
   const suggested = suggestedWay(job);
-  // A chat suggested for a job without a link says nothing about the posting.
-  const stated = suggested === "email" || (suggested === "chat" && Boolean(job.sourceUrl));
-  return stated ? suggested : carried ?? suggested;
+  return suggested === "web" ? carried ?? suggested : suggested;
 }

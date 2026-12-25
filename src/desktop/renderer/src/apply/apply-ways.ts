@@ -14,11 +14,17 @@ export const TEXT_LABELS: Record<ApplyWay, string> = {
 /** Sites where one writes to the recruiter instead of filling in a form. */
 const CHAT_SITES = /(?:^|\.)(?:zhipin|liepin|lagou|maimai|zhaopin)\.(?:com|cn)$/u;
 
-export function suggestedWay(jd: Pick<JobRepositoryJd, "sourceUrl" | "delivery">): ApplyWay {
+/** Words of a posting that is answered in a chat app, and of one with a form on the employer's site. */
+const CHAT_WORDS = /BOSS\s*直聘|猎聘|立即沟通|继续沟通|打招呼|私聊|私信|在线沟通|聊一聊|微聊|直聊|加(?:我)?微信/iu;
+const FORM_WORDS = /申请职位|网申|投递简历|在线申请|立即申请|官网投递|apply (?:now|online)/iu;
+
+/** A greeting is only offered when something says so: without a link or a clue it is a form whose address is missing. */
+export function suggestedWay(jd: Pick<JobRepositoryJd, "sourceUrl" | "delivery"> & { rawText?: string }): ApplyWay {
   const host = hostOf(jd.sourceUrl);
   if (CHAT_SITES.test(host)) return "chat";
   if (jd.delivery.email) return "email";
-  return host ? "web" : "chat";
+  const text = jd.rawText ?? "";
+  return !host && CHAT_WORDS.test(text) && !FORM_WORDS.test(text) ? "chat" : "web";
 }
 
 function hostOf(url: string | null): string {

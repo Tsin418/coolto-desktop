@@ -45,6 +45,8 @@ export interface ApplyDesktopApi {
   saveChoice(input: { jdId: string; way?: ApplyWay; resume?: ApplyResumeChoice; referral?: ApplyReferral }): Promise<void>;
   /** How to apply, corrected by the user in a form with its own save button. */
   saveDelivery(input: { jdId: string; delivery: PostingDelivery }): Promise<void>;
+  /** The address of the application page, pasted where it was missing. */
+  saveLink(input: { jdId: string; link: string }): Promise<void>;
   /** Asks the model once. Saves nothing. */
   write(input: ApplyWriteInput): Promise<ApplyWriteResult>;
   cancelWrite(requestId: string): Promise<void>;
