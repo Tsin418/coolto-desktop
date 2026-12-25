@@ -21,6 +21,8 @@ export const sheetOfferMessages: Record<string, string> = {
   "不急，有空点开看看，放下的可以一起标掉。": "No hurry. Look when you have time and close the ones you dropped together.",
   "一次导入的 {count} 个旧投递还没有消息": "{count} {count|application|applications} imported together: no news yet",
   "点开看看": "Show them",
+  "先填上面试时长，才能存到日历。": "Add how long the interview takes before putting it in the calendar.",
+  "去填": "Add it",
   "存到日历": "Add to calendar",
   "面试记下了。Coolto 开着时才会提醒。": "Interview saved. Coolto reminds you only while it is open.",
   "日历文件没有保存，请重试": "The calendar file was not saved. Please try again",
