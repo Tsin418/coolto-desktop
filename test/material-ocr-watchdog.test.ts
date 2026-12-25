@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import test, { type TestContext } from "node:test";
 
 import { ElectronMaterialOcrWorker } from "../src/desktop/main/material/material-ocr-worker.js";
+import { endSoonAfterQuit } from "../src/desktop/main/quit-finish.js";
 import type { MaterialOcrRequest, MaterialOcrResult } from "../src/material/material-ocr-service.js";
 import { oneOcrAtATime } from "../src/material/ocr-turns.js";
 
@@ -141,4 +142,18 @@ test("a job cancelled while it waits for its turn never starts", async () => {
   finish();
   await third;
   assert.deepEqual(started, ["first", "third"]);
+});
+
+test("a recognition that runs while Coolto quits starts no new process", async (t) => {
+  const { worker, processes, current } = setup(t);
+  let settled = false;
+  void worker.process(request("a")).finally(() => { settled = true; });
+  const app = new EventEmitter();
+  endSoonAfterQuit(app as unknown as Parameters<typeof endSoonAfterQuit>[0], true,
+    { platform: "linux", pid: 1, setPriority: () => undefined, kill: () => undefined });
+  app.emit("quit");
+  current().emit("exit", 0);
+  await Promise.resolve();
+  assert.equal(processes.length, 1);
+  assert.equal(settled, false, "the job is not reported as failed, so the next start takes it up again");
 });

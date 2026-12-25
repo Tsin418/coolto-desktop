@@ -25,15 +25,20 @@ import { installMacAppMenu } from "./mac-app-menu.js";
 import { preventDictionaryDownload } from "./spellcheck-offline.js";
 import { windowSizeFor } from "./window-size.js";
 import { putStorageKeyOnDisk, runsStorageKeySetup } from "./first-storage-key.js";
+import { endSoonAfterQuit, watchSessions } from "./quit-finish.js";
 
 let mainWindow: BrowserWindow | undefined;
 if (process.platform === "win32" && app.isPackaged) app.setAppUserModelId(appUserModelId(app));
 const calendarDeepLinks = new CalendarDeepLinkRouter(() => mainWindow);
 calendarDeepLinks.listen();
 calendarDeepLinks.acceptArguments(process.argv);
+watchSessions(app);
+const keySetup = runsStorageKeySetup(app, safeStorage);
+// The key setup opens no page, so it has no cookies to save.
+endSoonAfterQuit(app, !keySetup);
 // Single instance: two processes writing the same conversation files corrupt
 // each other's atomic saves (EPERM on rename); keep one instance and focus it.
-if (runsStorageKeySetup(app, safeStorage)) {
+if (keySetup) {
   // Only makes the key, and quits by itself.
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();

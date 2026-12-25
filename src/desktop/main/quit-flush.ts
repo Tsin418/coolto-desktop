@@ -1,5 +1,6 @@
 import { app } from "electron";
 
+import { saveCookies } from "./quit-finish.js";
 import type { UserServicesResolver } from "./user-services.js";
 
 let pendingQuitFlush: Promise<void> | undefined;
@@ -48,7 +49,10 @@ export function registerQuitFlush(services: UserServicesResolver): void {
     void (async () => {
       try {
         await Promise.race([
-          pendingQuitFlush ?? currentServices?.flushPending().catch(() => {}),
+          Promise.all([
+            pendingQuitFlush ?? currentServices?.flushPending().catch(() => {}),
+            saveCookies().catch(() => {}),
+          ]),
           new Promise((resolve) => setTimeout(resolve, 2_000)),
         ]);
       } catch {

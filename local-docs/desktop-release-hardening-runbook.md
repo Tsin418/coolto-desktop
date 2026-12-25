@@ -159,6 +159,14 @@ npm run verify:packaged -- dist-electron/mac-arm64/Coolto.app
 `--remote-debugging-port` 时，应用改为在该文件夹里存取文件（`src/desktop/main/check-file-dialogs.ts`）。
 系统对话框本身、签名和用 Cmd+Q 或关闭按钮退出仍需人工检查。
 
+`quit` 这一步要求 10 秒内退完，不要放宽。它在处理器占满的 Windows 上超时过（2026-12-25）：`quit` 事件之后
+Chromium 还要逐个结束子进程，并为网络进程最多等 10 秒，而每个进程最后收尾的常是最低优先级的后台线程，
+处理器一直占满时 Windows 几秒才给它一次机会；空白 Electron 应用在同样条件下也一样慢。`src/desktop/main/quit-finish.ts`
+在 `quit` 之后提高各进程的优先级，并在 Cookie 都已写完时直接结束网络进程，主进程仍正常收尾。网络日志因此会缺最后
+几条，所以检查在退出前先等自己的一个标记请求写进日志，之前的请求就一定都在里面。处理器占满又刚启动几秒就退出时，
+主进程自己的后台线程仍可能让退出拖到十几秒（实测 12 次中 4 次超过 10 秒），这部分应用管不到。再次超时时，先看当时的处理器占用，以及还剩
+哪个进程、线程的优先级，再怀疑应用。
+
 ### 4.5 本地试用包（不需要 Rust）
 
 `npm run package:win:local` / `npm run package:mac:local` 用普通 `desktop:build` 生成未压缩成安装器的应用，
