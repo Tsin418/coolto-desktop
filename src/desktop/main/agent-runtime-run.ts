@@ -137,7 +137,7 @@ export async function runAgentPrompt(options: {
     unsubscribePersist();
     unbindCompaction();
     unbindStop();
-    context.fill?.ended(stop.aborted, input.fillTicket);
+    context.fill?.ended(stop.aborted, input.fillTicket, failed || !context.agent.getPendingApprovals().length);
     if (failed) await persistence.snapshot(conversationId, context).catch(() => {});
     traces.finish(conversationId, {
       workspaceStatus: context.workspaceStore.latest()?.status ?? null,

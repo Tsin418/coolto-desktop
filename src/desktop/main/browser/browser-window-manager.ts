@@ -55,7 +55,7 @@ export class BrowserWindowManager {
       review: () => this.#page.operator.isReviewing() ? "running" : this.#page.operator.getFillLog().length > 0 ? "written" : "none",
       handOver: (page, show) => emitters.openPageInApp(page, show),
       changed: () => this.pushState(),
-      consent: () => this.#page.operator.fillConsent, focus: () => this.#host.focus(),
+      consent: () => this.#page.operator.fillConsent, focus: () => this.#host.focus(), operator: () => this.#page.operator,
     });
     this.#page = createPageOperation(this.#host, this.#presentation, emitters, this.#forms.link());
     this.#agentController = new BrowserAgentControllerImpl({

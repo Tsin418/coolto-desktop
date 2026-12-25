@@ -8,6 +8,7 @@ export const FORM_INSTRUCTIONS = {
   next_page: "已经到了申请表的下一页：{title}\n{url}\n请接着填写这一页，已经有内容的不要改，填完让我逐项核对。提交由我自己点。",
   pressed: "网页上的「{button}」我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的，已经有内容的不要改。填了内容就让我逐项核对；提交由我自己点。",
   pressed_unnamed: "网页上标出来的按钮我已经处理好了：{title}\n{url}\n请重新看一下现在的页面，接着做刚才没做完的，已经有内容的不要改。填了内容就让我逐项核对；提交由我自己点。",
+  prefilled: "本机已经按我的资料填好 {count} 栏，这些不要重写，只处理还空着的；最后和本机填的一起让我逐项核对。",
   for_job: "投递的是岗位“{job}”。",
   referral_code: "内推码是“{code}”，表里有内推码一栏时填上。",
   referrer: "内推人是“{name}”，表里问到时填上。",
@@ -34,5 +35,6 @@ export function formInstruction(
     format(job?.resumeTitle ? FORM_INSTRUCTIONS.with_resume : FORM_INSTRUCTIONS.any_resume, { resume: plainPageTitle(job?.resumeTitle ?? "") }),
   ];
   const text = FORM_INSTRUCTIONS[intent === "pressed" && !button ? "pressed_unnamed" : intent];
-  return [format(text, { title, url: page.url, button }), ...about].join("\n");
+  const done = page.prefilled ? [format(FORM_INSTRUCTIONS.prefilled, { count: String(page.prefilled) })] : [];
+  return [format(text, { title, url: page.url, button }), ...about, ...done].join("\n");
 }

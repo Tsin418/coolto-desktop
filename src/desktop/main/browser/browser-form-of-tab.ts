@@ -9,6 +9,8 @@ export interface FormOfTab {
   origin: string;
   /** Pages the user has gone through after the assistant filled them. */
   pages: number;
+  /** What was still the user's to do on the page that was checked last. */
+  left?: { count: number; names: string[] } | undefined;
   notice?: BrowserFormNotice | undefined;
   /** The button to go on with that is left to the user; on the last page it sends the form. */
   next?: BrowserPageFormView["next"] | undefined;

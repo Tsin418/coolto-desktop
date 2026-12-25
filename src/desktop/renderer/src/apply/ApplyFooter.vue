@@ -49,7 +49,7 @@ const already = computed(() => last.value
     <p v-else-if="done" class="apply-done">{{ done }}</p>
     <p v-else-if="blocked" class="apply-note">{{ blocked }}</p>
     <p v-if="actions.noModel.value" class="apply-warning" role="alert">
-      {{ $t('还没有连接模型，没法帮你填。连接后再点一次，也可以自己填。') }}
+      {{ $t('还没有连接模型：只填资料里现成的栏，其余的请你自己填。') }}
       <button class="repository-link-action" type="button" @click="connectModel()">{{ $t('去连接') }}</button>
     </p>
     <p v-if="repeated !== undefined" class="apply-warning" role="alert">{{ joinSentences(already || $t('同一份简历已经投过这个岗位。'), $t('仍要再记一次吗？')) }}</p>

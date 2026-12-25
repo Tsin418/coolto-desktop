@@ -19,7 +19,7 @@ export type BrowserAppRequest =
  * by itself once the user gets to the form from this page.
  */
 export type BrowserFormNotice = "filling" | "continuing" | "press_by_hand" | "next_by_hand" | "maybe_last" | "ready" | "limit" | "sent"
-  | "other_form" | "other_site" | "waiting";
+  | "other_form" | "other_site" | "waiting" | "local_none";
 export interface BrowserPageFormView {
   form: boolean;
   notice: BrowserFormNotice | null;
@@ -29,6 +29,10 @@ export interface BrowserPageFormView {
   more?: number;
   /** The other site whose frame holds the application form; it can only be filled on its own. */
   embedded?: string;
+  /** With `ready` and `local_none`: what is still the user's to do. */
+  left?: { count: number; names: string[] };
+  /** No model is connected, so only what the material says was filled in. */
+  local?: boolean;
   /** Recording needs the name of the company, which the saved job lacks. */
   askCompany?: boolean;
 }

@@ -9,6 +9,7 @@ import { jobsToApplyTo } from "./browser-home-jobs.js";
 import { BROWSER_JOBS_CHANNELS } from "./browser-ipc-channels.js";
 import { BrowserJobCapture, type JobLibrary } from "./browser-job-capture.js";
 import { jobOfTrail } from "./browser-job-trail.js";
+import { readKnownFacts, type QuickFactSources } from "./browser-quick-fill-facts.js";
 import { userPressed } from "./browser-user-input.js";
 import type { BrowserWindowManager } from "./browser-window-manager.js";
 
@@ -22,6 +23,7 @@ interface LibrarySources {
   applications: { listApplications(options: { limit: number }): Promise<{ items: Array<{ jdId: string | null } & ReferredRecord> }> };
   applyDrafts: { get(jdId: string): Promise<ApplyDraft> };
 }
+type LibraryWithFacts = LibrarySources & QuickFactSources;
 type JobsHost = Pick<BrowserWindowManager, "shellWebContents" | "readOpenPage" | "requestInApp" | "forms" | "abortFill">;
 
 export function registerBrowserJobsIpc(
@@ -59,8 +61,9 @@ export function registerBrowserJobsIpc(
 }
 
 /** Lets the browser window look things up in the library of the user who is signed in. */
-export function connectJobLibrary(manager: BrowserWindowManager, sources: () => Promise<LibrarySources>): void {
+export function connectJobLibrary(manager: BrowserWindowManager, sources: () => Promise<LibraryWithFacts>): void {
   manager.forms.setJobLookup(jobLookup(sources));
+  manager.forms.setKnownFacts(async (domain) => readKnownFacts(await sources(), domain));
   manager.homeJobs.connect(async () => {
     const { jds, applications } = await sources();
     const [saved, applied] = await Promise.all([jds.listJds({ limit: 500 }), applications.listApplications({ limit: 500 })]);

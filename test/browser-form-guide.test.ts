@@ -242,3 +242,20 @@ test("a page with nothing to fill in is waited on as well when next is refused t
   await sure.guide.nextLeftToUser();
   assert.equal(sure.guide.view()?.notice, null, "the assistant may press this one");
 });
+
+test("a page with something left for the user is not called finished without saying so", async () => {
+  const { guide } = setup(LAST);
+  await guide.reviewFinished({ ...REVIEWED, left: { count: 2, names: ["出生日期"] } });
+  assert.equal(guide.view()?.notice, "ready");
+  assert.deepEqual(guide.view()?.left, { count: 2, names: ["出生日期"] });
+});
+
+test("without a model nobody is asked to press next", async () => {
+  const asked: string[] = [];
+  const guide = new BrowserFormGuide({
+    page: () => ({ tabId: "t", contents: { getURL: () => FIRST.url } as never }),
+    read: async () => FIRST, goOn: (intent) => asked.push(intent), changed: () => undefined, local: () => true,
+  });
+  await guide.reviewFinished(REVIEWED);
+  assert.deepEqual([asked, guide.view()?.notice, guide.view()?.local], [[], "next_by_hand", undefined]);
+});

@@ -73,6 +73,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     );
     this.fillConsent = createFillConsent({
       gate, activeTab, lifecycle, fillLog: this.#fillLog, unchecked: () => this.getFillLog(),
+      review: () => { if (this.getFillLog().length && !gate.isReviewing()) this.enterReview(this.readOpenFields().catch(() => [])); },
       accessChanged: () => this.#accessState.changed(), end: (cause) => this.#end(cause),
     });
   }

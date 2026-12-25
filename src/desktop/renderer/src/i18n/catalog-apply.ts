@@ -149,7 +149,7 @@ export const applyMessages: Record<string, string> = {
   "{name} 已复制，可以粘贴到邮件里当附件。": "{name} is copied. Paste it into the mail as an attachment.",
   "{name} 已复制，在邮件里按 {keys} 粘贴成附件；粘不上就从文件夹里拖进去。": "{name} is copied. Press {keys} in the mail to attach it, or drag it in from the folder.",
   "助手正在浏览器里做别的任务，等它结束再点一次。": "The assistant is busy with another task in the browser. Click again when it is done.",
-  "还没有连接模型，没法帮你填。连接后再点一次，也可以自己填。": "No model is connected, so the form cannot be filled for you. Connect one and click again, or fill it yourself.",
+  "还没有连接模型：只填资料里现成的栏，其余的请你自己填。": "No model is connected: only fields found in your material are filled in. Fill in the rest yourself.",
   "去连接": "Connect",
   "打开申请页面，用你的资料填写；每一项由你核对，提交由你自己点": "Opens the application page and fills it with your details. You check every item and submit it yourself.",
   "内推人和内推码都不能超过 240 个字符": "The referrer and the code can each be 240 characters at most",

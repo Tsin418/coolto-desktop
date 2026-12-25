@@ -148,7 +148,7 @@ export async function resolveAgentApproval(options: {
     unsubscribePersist();
     unbindCompaction();
     unbindStop();
-    context.fill?.ended(options.stop.aborted);
+    context.fill?.ended(options.stop.aborted, undefined, failed || !context.agent.getPendingApprovals().length);
     if (failed) await options.persistence.snapshot(options.conversationId, context).catch(() => {});
     delete context.sentMessage;
     options.runGate.finish(options.conversationId);

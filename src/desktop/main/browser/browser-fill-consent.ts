@@ -1,35 +1,17 @@
 import { isBrowserSitePolicyAllowed } from "../../../browser/site-policy-registry.js";
 import { isStepOfForm, namesOtherPosting, stillAtForm } from "./browser-form-other.js";
+import type { FillConsentPorts, FillTarget } from "./browser-fill-consent-ports.js";
 import { BrowserFillTicket, TICKET_MS } from "./browser-fill-ticket.js";
-import type { BrowserWriteAccessGate } from "./browser-write-access-gate.js";
 
-export interface FillTarget { tabId: string; origin: string | null; url: string }
-
-export interface FillConsentPorts {
-  gate: BrowserWriteAccessGate;
-  target(): FillTarget | null;
-  /** Writes of an earlier permission the user has not checked yet. */
-  unchecked(): boolean;
-  /** Turns the gate on for this one fill. `fresh`: what is still listed stood on a form that is gone from this tab. */
-  open(target: FillTarget, fresh?: boolean): void;
-  /** Something in the main window waits for the user. */
-  attention(): void;
-  /** `more`: the user has just gone on to the next page, which is written next. */
-  ended(more: boolean): void;
-  /** The page of this tab follows the user's press on a button that was left to them. */
-  ledByUser?(tabId: string): boolean;
-  /** A button on the page of this tab waits for the user, who goes on there. */
-  waitsOnPage?(tabId: string): boolean;
-  /** The user stopped: nothing that waits may go on by itself either. */
-  stopped?(): void;
-  stallMs?: number;
-}
+export type * from "./browser-fill-consent-ports.js";
 
 /** What one click covers. `url` follows the form through its own steps. */
 interface Covered extends FillTarget { jdId?: string | undefined }
 
 /** A page may take this long to go on after the assistant pressed its button. */
 const MOVES_MS = 10_000;
+/** The fill that this computer does itself, before any model is asked. */
+export const LOCAL_FILL = "local-fill";
 const STOPPED = "用户停止了这次填写。不要再写入，也不要再申请写权限；告诉用户已经停下，等用户开口。";
 const LEAVES = "点「帮我填这张表」只允许填写这张表，不包括打开、切换或关闭网页，也不包括下载。确实需要时请调用 request_write_access，由用户确认。";
 
@@ -43,9 +25,9 @@ export class BrowserFillConsent {
   /** What the user's click covers, for the next pages of the same form. */
   #standing: Covered | undefined;
   /** The form that is being filled now. */
-  #filling: (FillTarget & { conversationId: string; movesUntil: number; gone?: boolean }) | undefined;
+  #filling: (FillTarget & { conversationId: string; movesUntil: number; gone?: boolean; handedOn?: boolean }) | undefined;
   /** A fill whose answer ended before anything was checked: a card of it may still be accepted. */
-  #paused: (FillTarget & { conversationId: string; until: number }) | undefined;
+  #paused: (FillTarget & { conversationId: string; until: number; handedOn?: boolean }) | undefined;
   /** The form that the tab moved away from while it was being filled in. */
   #left: FillTarget | undefined;
   /** The form went on to another step: what was filled in before may be gone from the page. */
@@ -96,8 +78,9 @@ export class BrowserFillConsent {
     this.#ticket.drop();
     const target = this.ports.target();
     const { granted, tabId } = this.ports.gate.snapshot();
-    // What this chat wrote here before, and the user has not checked, is checked together with the rest.
-    const own = this.#paused?.conversationId === conversationId && tabId === held.tabId;
+    // What this chat, or this computer itself, wrote here before is checked together with the rest.
+    const before = this.#paused?.conversationId;
+    const own = (before === conversationId || before === LOCAL_FILL) && tabId === held.tabId;
     const fresh = !!target && this.hasLeft(target);
     if (Date.now() > held.until || !target || target.tabId !== held.tabId || target.origin !== held.origin ||
         !stillAtForm(held.url, target.url) || this.ports.gate.isReviewing() || (granted && !own && !fresh && this.ports.unchecked())) {
@@ -107,6 +90,7 @@ export class BrowserFillConsent {
       return false;
     }
     this.#begin(target, conversationId);
+    if (own && before === LOCAL_FILL && this.ports.unchecked()) this.#filling!.handedOn = true;
     this.ports.open(target, fresh);
     return true;
   }
@@ -172,7 +156,7 @@ export class BrowserFillConsent {
   }
 
   /** The answer is over, and with it what the click allowed to be written. */
-  public runEnded(conversationId: string, stopped: boolean, ticket?: string): void {
+  public runEnded(conversationId: string, stopped: boolean, ticket?: string, how?: "quiet" | "unasked"): void {
     // The answer ended before the click was used.
     if (ticket && this.#ticket.held?.id === ticket) {
       this.forget();
@@ -181,6 +165,8 @@ export class BrowserFillConsent {
     const filling = this.#filling;
     if (filling?.conversationId !== conversationId) return;
     const quit = stopped || this.#stopped;
+    // The assistant asked for no check and waits for nothing: what this computer filled in is still to be checked.
+    if (how === "unasked" && filling.handedOn && !quit && !this.#reviewed) this.ports.review?.();
     this.#filling = undefined;
     this.#stopped = false;
     this.#paused = quit || this.#reviewed ? undefined : { ...filling, until: Date.now() + TICKET_MS };
@@ -188,7 +174,7 @@ export class BrowserFillConsent {
     this.ports.gate.end();
     this.#ended();
     // Nothing to check or to press on the page: what came of it stands in the chat.
-    if (!this.#reviewed && !this.ports.waitsOnPage?.(filling.tabId)) this.ports.attention();
+    if (how !== "quiet" && !this.#reviewed && !this.ports.waitsOnPage?.(filling.tabId)) this.ports.attention();
   }
 
   /** The user accepted a card of this very fill, such as the upload of a resume: it goes on where it was. */
@@ -204,6 +190,7 @@ export class BrowserFillConsent {
       this.ports.open(target);
     }
     this.#begin(target, conversationId);
+    if (paused.handedOn) this.#filling!.handedOn = true;
     return true;
   }
 
