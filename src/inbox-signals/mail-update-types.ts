@@ -1,4 +1,4 @@
-import type { InterviewInput, InterviewRound, InterviewType } from "../tracker/child-types.js";
+import type { InterviewInput, InterviewRound, InterviewType, Reminder } from "../tracker/child-types.js";
 import type { ApplicationStatus } from "../tracker/types.js";
 
 export const MAIL_CHANGES = [
@@ -80,6 +80,7 @@ export type MailUpdateNote =
   | "time_differs" | "place_not_in_mail" | "not_compared"
   /** The words ask the user to pick a time. */
   | "time_not_set"
+  | "bookings_left"
   | "weekday_differs" | "date_unclear" | "clock_unclear" | "zone_unclear" | "several_times"
   /** "Tomorrow" in a message that does not say when it was sent. */
   | "day_from_today"
@@ -103,6 +104,8 @@ export interface MailUpdateView {
   finished: InterviewRound | null;
   deadline: MailDeadline | null;
   booking?: MailBooking;
+  /** Tasks of booking a time that the saved interview settles. */
+  booked?: Reminder[];
   /** Interviews with others at about the same time, as the card shows them. */
   clashes: string[];
   notes: MailUpdateNote[];

@@ -69,11 +69,22 @@ export async function writeMailUpdate(
       dueAt, link,
     })).id);
   }
+  for (const task of view.booked ?? []) await finishBooking(reminderProposals, application.id, task.id);
   if (offer) {
     const current = await applications.getApplication(application.id);
     await applications.updateApplication(current.id, { ...confirmedApplicationUpdate(current), offer });
   }
   return application;
+}
+
+/** As the user left it: one that was done or removed meanwhile stays so. */
+async function finishBooking(reminders: ReminderProposalService, applicationId: string, id: string): Promise<void> {
+  const task = (await reminders.list(applicationId)).find((item) => item.id === id);
+  if (task?.status !== "scheduled" && task?.status !== "delivered") return;
+  const { interviewRoundId, title, remindAt, deliveredAt } = task;
+  await reminders.execute((await reminders.prepareUpdate(id, {
+    interviewRoundId, title, remindAt, deliveredAt, status: "dismissed",
+  })).id);
 }
 
 /** By what is due: the hour of the reminder depends on when the notice was read. */

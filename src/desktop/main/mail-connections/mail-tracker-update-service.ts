@@ -5,6 +5,7 @@ import { matchNotes, suspicionNotes } from "../../../inbox-signals/mail-update-n
 import type {
   MailDeadline, MailUpdateInput, MailUpdateNote, MailUpdateView, NoticeSource,
 } from "../../../inbox-signals/mail-update-types.js";
+import { settledBookings } from "../../../inbox-signals/mail-update-booked.js";
 import { bookingFromMail } from "../../../inbox-signals/mail-update-booking.js";
 import { countsFromToday, noticeSource } from "../../../inbox-signals/notice-source.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
@@ -96,15 +97,17 @@ export class MailTrackerUpdateService {
     const clashes = interview ? clashLines({ applications: saved, interviews: await this.input.interviews.list() },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
       { interviewId: interview.current?.id ?? null, applicationId: application?.id ?? null }) : [];
+    const booked = application && interview
+      ? settledBookings({ reminders: await this.input.reminderProposals.list(application.id), interview, texts: sources }) : null;
     const view: MailUpdateView = {
       id: uuidV7(), applicationId: subject.id, companyName: subject.companyName, roleName: subject.roleName,
       source, evidenceQuotes: value.evidenceQuotes.map((quote) => quote.trim()),
       currentStatus: subject.status, statusPath, clearPendingConfirmation,
       interview: interview && { current: interview.current, next: interview.next, timeQuote: interview.timeQuote },
-      deviceZone, finished, deadline, ...booking ? { booking } : {}, clashes,
+      deviceZone, finished, deadline, ...booking ? { booking } : {}, ...booked?.done.length ? { booked: booked.done } : {}, clashes,
       notes: this.#notes(source, [
         ...suspicionNotes(sources), ...namesGiven ? [] : matchNotes(sources, subject, saved, source),
-        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes, ...found?.notes ?? [],
+        ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes, ...found?.notes ?? [], ...booked?.unsure ? ["bookings_left" as const] : [],
       ]),
     };
     const notice = sources.find((text) => this.#sourceOf(text) !== "user");
