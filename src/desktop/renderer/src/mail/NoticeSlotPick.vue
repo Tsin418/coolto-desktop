@@ -16,6 +16,7 @@ const span = computed(() => props.choose.spans
 const lead = computed(() => {
   const { kind, options, spans } = props.choose;
   if (kind === "link") return translate("对方让你到链接里自己选时间。保存后记成一条待办，约好后在「今天」填时间。");
+  if (spans.length && kind !== "window") return translateFormat("对方在等你选时间，点一个。{span} 这段只列了不冲突的整点。", { span: span.value });
   if (spans.length) {
     return translateFormat(options.length ? "对方给的是 {span}。下面是这段里不冲突的整点，点一个："
       : "对方给的是 {span}，这段里都和已记的面试冲突。", { span: span.value });
@@ -50,7 +51,7 @@ const clash = ({ clash: found }: NoticeSlotOption): string => found ? translateF
       <template v-if="canReply">
         <button v-if="chosen" type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-confirm"
           @click="$emit('reply', chosen)"><MessageSquareReply :size="14" aria-hidden="true" />{{ $t('写确认回复') }}</button>
-        <button type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-none"
+        <button v-if="choose.kind !== 'zone'" type="button" class="small-secondary-button" :disabled="disabled" data-testid="notice-slot-none"
           @click="$emit('reply', undefined)">{{ $t('都不合适，改个时间') }}</button>
       </template>
       <p v-else>{{ $t('记下这条投递后，才能在这里写回复。') }}</p>

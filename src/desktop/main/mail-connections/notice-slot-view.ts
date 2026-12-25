@@ -14,6 +14,7 @@ const HOUR = 3_600_000;
 const USUAL_MINUTES = 60;
 /** Enough to choose from, out of a long span. */
 const HOURS_OFFERED = 3;
+const OPTIONS = 6;
 
 export function slotKinds(offer: SlotOffer, reading: NoticeReading): NoticeManualKind[] {
   const time = reading.about.test || reading.partial?.subject === "test" ? "test" : "interview";
@@ -42,10 +43,11 @@ export async function chooseView(offer: SlotOffer, input: {
   };
   const clashes = (instant: number, minutes: number) => interviewClashes(
     { scheduledAt: new Date(instant).toISOString(), timezone: deviceZone, durationMinutes: minutes }, interviews);
-  const hours = offer.times.length ? [] : hoursIn(offer.windows, (start) => !clashes(start, USUAL_MINUTES).length, now);
+  // A span offered beside single times counts too.
+  const hours = hoursIn(offer.windows, (start) => !clashes(start, USUAL_MINUTES).length, now);
   return {
-    kind: offer.kind, options: [...offer.times, ...hours].map(option),
-    spans: offer.times.length ? [] : offer.windows.map((item) => ({ from: wall(item.instant), to: wall(item.until!) })),
+    kind: offer.kind, options: [...offer.times, ...hours].sort((left, right) => left.instant - right.instant).slice(0, OPTIONS).map(option),
+    spans: offer.windows.map((item) => ({ from: wall(item.instant), to: wall(item.until!) })),
     ...offer.link ? { link: offer.link } : {}, ...offer.due ? { due: offer.due.dueAt } : {},
     unreadable: offer.unreadable,
   };

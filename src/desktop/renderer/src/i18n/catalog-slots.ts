@@ -7,6 +7,7 @@ export const slotMessages: Record<string, string> = {
     "They ask you to book the time on their page. Saving keeps it as a task; fill in the time under Today once booked.",
   "对方给的是 {span}。下面是这段里不冲突的整点，点一个：": "They offer {span}. These hours in it are free; pick one:",
   "对方给的是 {span}，这段里都和已记的面试冲突。": "They offer {span}; all of it runs into interviews you have saved.",
+  "对方在等你选时间，点一个。{span} 这段只列了不冲突的整点。": "They are waiting for you to choose a time. Pick one. Of {span} only free hours are listed.",
   "原文的时间有两种算法，问清楚是哪一种，再点一个：": "This time can mean two things. Check which one, then pick it:",
   "要在 {time} 前约好。": "Book before {time}.",
   "可选时间（按你电脑的时间）": "Times to choose from, on your clock",

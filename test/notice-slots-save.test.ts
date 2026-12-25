@@ -73,3 +73,14 @@ test("without a last day none is made up", async () => {
   const [task] = await reminders.list(saved.id);
   assert.deepEqual([task!.title, task!.dueAt, task!.remindAt], ["选面试时间", undefined, "2026-12-25T01:00:00.000Z"]);
 });
+
+test("a span offered beside single times is listed with them", async () => {
+  const { notices, apply } = await noticeDialog();
+  await apply("云帆科技");
+  const view = await notices.check({ text: "云帆科技面试：可选 12月28日 10:00、12月29日 14:00，或者 1月4日下午2点到5点之间任选。" });
+  const choose = view.choose;
+  assert.equal(choose?.spans.length, 1);
+  assert.deepEqual(choose.options.map((item) => item.at), [
+    "2026-12-28T10:00", "2026-12-29T14:00", "2027-01-04T14:00", "2027-01-04T15:00", "2027-01-04T16:00",
+  ]);
+});
