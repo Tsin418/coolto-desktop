@@ -1,7 +1,7 @@
 import type { WebContents } from "electron";
 
+import { DRAWN_BUTTONS_SCRIPT, PAGE_BUTTONS } from "./browser-drawn-buttons-script.js";
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
-import { PAGE_BUTTONS } from "./browser-form-page-reader.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { runPageScript } from "./browser-page-script.js";
 
@@ -35,8 +35,10 @@ export async function revealPageButton(contents: WebContents, words: string): Pr
   await executeInSameOriginFrames(contents, `(() => {
   ${SHOW_SCRIPT}
   const plain = (text) => String(text || '').replace(/\\s+/g, ' ').replace(/^[^\\p{L}]+|[^\\p{L}]+$/gu, '').trim();
-  const found = Array.from(document.querySelectorAll('${PAGE_BUTTONS}')).filter((el) => el.getClientRects().length > 0 &&
-    [el.innerText, el.getAttribute('aria-label'), el.tagName === 'INPUT' ? el.value : ''].some((text) => plain(text) === ${JSON.stringify(words)}));
+  ${DRAWN_BUTTONS_SCRIPT}
+  const wanted = ${JSON.stringify(words)};
+  const found = [...document.querySelectorAll('${PAGE_BUTTONS}'), ...drawnButtons(document, (text) => plain(text) === wanted)].filter((el) => el.getClientRects().length > 0 &&
+    [el.innerText, el.getAttribute('aria-label'), el.tagName === 'INPUT' ? el.value : ''].some((text) => plain(text) === wanted));
   const button = found.find((el) => !el.disabled) || found[0];
   return !!button && show(button);
 })()`, { timeoutMs: 2_000 }).catch(() => []);

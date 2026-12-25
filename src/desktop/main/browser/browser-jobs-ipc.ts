@@ -55,6 +55,7 @@ export function registerBrowserJobsIpc(
   on(C.record, (company) => { void recordApplication(manager, company); });
   on(C.dismissNotice, () => manager.forms.dismiss());
   on(C.showNext, () => manager.forms.showNextButton());
+  on(C.goOnAfterPress, () => manager.forms.goOnAfterPress(userPressed(manager.shellWebContents(), CLICK_MS)));
 }
 
 /** Lets the browser window look things up in the library of the user who is signed in. */

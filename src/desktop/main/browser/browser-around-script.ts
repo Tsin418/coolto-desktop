@@ -128,6 +128,24 @@ export const TURNS_SCRIPT = `
     const isPressed = (el) => [el, ...Array.from(el.querySelectorAll('*')).slice(0, 8)].some((item) => item.tagName !== 'BUTTON' && styled(item).cursor === 'pointer');
     return !links.size && alike.every(isPressed) ? alike.length > 2 && most((el) => partsOf(el) > 1) ? 'cards' : 'options' : '';
   };
+  /** What the entry of a list of jobs says, when this is a part of one. */
+  const cardOf = (el) => {
+    for (let at = el, depth = 0; !isTop(at) && !isTop(above(at)) && depth < 6; at = above(at), depth += 1) {
+      if (at !== el && (at.tagName === 'BUTTON' || at.getAttribute('role') === 'button')) return '';
+      if (['jobs', 'cards'].includes(listedIn(above(at)))) return textOf(at).slice(0, 300);
+    }
+    return '';
+  };
+  /** Beside the search and the filters of a list, and not among the questions of a form. */
+  const amongFilters = (button) => {
+    for (let at = above(button), depth = 0; !isTop(at) && depth < 5; at = above(at), depth += 1) {
+      const asked = questionsIn(at, button);
+      if (asked.some(({ kind }) => kind === 'typed')) return false;
+      if (at.querySelector('input[type="search"],[role="searchbox"]') || asked.some(({ el }) => LOOKS_FOR.test(askedIn(el))) ||
+        /(?:^|[-_\\s])(?:filters?|search|sort(?:er)?|conditions?|facets?)(?:$|[-_\\s])/i.test(nameOfClass(at))) return true;
+    }
+    return false;
+  };
   /** The nearest list above the button, unless the page asks something in between. */
   const listAbove = (button) => {
     for (let at = button, depth = 0; !isTop(at) && depth < 6; at = above(at), depth += 1) {

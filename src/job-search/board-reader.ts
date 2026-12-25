@@ -10,14 +10,21 @@ import type { FoundJob, JobReader } from "./types.js";
 export type PublicPageReader = (url: string) => Promise<{ url: URL; body: string; cut: boolean }>;
 
 const FRESH_MS = 10 * 60_000;
-const MAX_KEPT = 6;
+/** Every followed company can stay at hand, as long as their texts fit in this much memory. */
+const MAX_KEPT = 90;
+const MAX_KEPT_TEXT = 60_000_000;
+
+export interface BoardReading { at: number; page: Promise<BoardPage> }
 
 export const UNKNOWN_BOARD =
   "认不出这个招聘页用的系统。可以在内置浏览器里打开它，看到合适的岗位点「收下岗位」";
 
 export class CompanyBoards {
-  /** Boards are large, so only the last few stay in memory. */
-  readonly #kept = new Map<string, { at: number; page: Promise<BoardPage> }>();
+  /** Boards are large, so their size is counted. */
+  readonly #kept = new Map<string, BoardReading & { size: number }>();
+
+  /** Readings that are on their way, by board. */
+  readonly #pending = new Map<string, BoardReading>();
 
   public constructor(
     private readonly fetcher: PoliteJobFetcher,
@@ -46,29 +53,60 @@ export class CompanyBoards {
   }
 
   public read(provider: BoardProvider, sourceKey: string, query: BoardQuery): Promise<BoardPage> {
-    if (!isSourceKey(provider, sourceKey)) return Promise.reject(new Error("这个招聘页的地址无效，请重新添加"));
-    const whole = JSON.stringify([provider, sourceKey]);
-    const key = JSON.stringify([provider, sourceKey, query.keyword.trim(), query.city.trim()]);
-    for (const name of [whole, key]) {
+    return this.reading(provider, sourceKey, query).page;
+  }
+
+  /** A reading that answers the query without asking the site again. */
+  public kept(provider: BoardProvider, sourceKey: string, query: BoardQuery): BoardReading | undefined {
+    for (const name of [wholeKey(provider, sourceKey), queryKey(provider, sourceKey, query)]) {
       const kept = this.#kept.get(name);
-      if (kept && this.now() - kept.at < FRESH_MS) return kept.page;
+      if (kept && this.now() - kept.at < FRESH_MS) return kept;
     }
+    return undefined;
+  }
+
+  /** The kept or a new reading, with the time the site was asked. */
+  public reading(provider: BoardProvider, sourceKey: string, query: BoardQuery): BoardReading {
+    if (!isSourceKey(provider, sourceKey)) return { at: this.now(), page: Promise.reject(new Error("这个招聘页的地址无效，请重新添加")) };
+    const kept = this.kept(provider, sourceKey, query);
+    if (kept) return kept;
+    const whole = wholeKey(provider, sourceKey);
+    const pending = this.#pending.get(whole);
+    // Asked for other words a moment ago: a board that hands out everything answers these too.
+    if (pending) {
+      return { at: pending.at, page: pending.page.then((first) => first.partial ? this.reading(provider, sourceKey, query).page : first) };
+    }
+    const key = queryKey(provider, sourceKey, query);
     const page = JOB_BOARDS[provider].read(sourceKey, query, this.#reader(provider, sourceKey));
     const at = this.now();
     this.#keep(key, at, page);
-    page.then(({ partial }) => {
-      if (partial || this.#kept.get(key)?.page !== page) return;
+    const reading = { at, page };
+    this.#pending.set(whole, reading);
+    const arrived = () => { if (this.#pending.get(whole) === reading) this.#pending.delete(whole); };
+    page.then(arrived, arrived);
+    page.then(({ partial, jobs }) => {
+      if (this.#kept.get(key)?.page !== page) return;
+      const size = jobs.reduce((sum, job) => sum + job.text.length, 0);
       // Everything the company has: it answers other words too.
-      this.#kept.delete(key);
-      this.#keep(whole, at, page);
+      if (!partial) this.#kept.delete(key);
+      this.#keep(partial ? key : whole, at, page, size);
     }, () => { if (this.#kept.get(key)?.page === page) this.#kept.delete(key); });
-    return page;
+    return reading;
   }
 
-  #keep(key: string, at: number, page: Promise<BoardPage>): void {
+  #keep(key: string, at: number, page: Promise<BoardPage>, size = 0): void {
     this.#kept.delete(key);
-    this.#kept.set(key, { at, page });
-    if (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+    this.#kept.set(key, { at, page, size });
+    let text = 0;
+    for (const [name, kept] of this.#kept) {
+      if (this.now() - kept.at >= FRESH_MS) this.#kept.delete(name);
+      else text += kept.size;
+    }
+    for (const [name, kept] of this.#kept) {
+      if (name === key || (this.#kept.size <= MAX_KEPT && text <= MAX_KEPT_TEXT)) break;
+      this.#kept.delete(name);
+      text -= kept.size;
+    }
   }
 
   /** The whole text of one job, for lists that carry only a part of it. */
@@ -99,6 +137,14 @@ export class CompanyBoards {
       }
     } };
   }
+}
+
+function wholeKey(provider: BoardProvider, sourceKey: string): string {
+  return JSON.stringify([provider, sourceKey]);
+}
+
+function queryKey(provider: BoardProvider, sourceKey: string, { keyword, city }: BoardQuery): string {
+  return JSON.stringify([provider, sourceKey, keyword.trim(), city.trim()]);
 }
 
 /** "博世 Bosch" is known by all of it and by either half. */

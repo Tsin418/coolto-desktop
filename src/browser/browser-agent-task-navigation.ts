@@ -33,14 +33,15 @@ export function nextBrowserPageHandoffNavigation(
   const job = jobOf(value.job);
   const ticket = typeof value.ticket === "string" && /^[\w-]{1,100}$/u.test(value.ticket) ? value.ticket : undefined;
   const tabId = typeof value.tabId === "string" && /^[\w-]{1,128}$/u.test(value.tabId) ? value.tabId : undefined;
+  const button = intent === "pressed" ? short(value.button) : "";
   return {
-    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(job ? { job } : {}), ...(tabId ? { tabId } : {}),
-      ...(ticket ? { ticket } : {}) },
+    page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(button ? { button } : {}), ...(job ? { job } : {}),
+      ...(tabId ? { tabId } : {}), ...(ticket ? { ticket } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
 }
 
-const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page"] as const;
+const INTENTS = ["analyze_jd", "fill_form", "press_next", "next_page", "pressed"] as const;
 
 function jobOf(value: unknown): BrowserPageHandoffView["job"] {
   const { jdId, title, company, resumeTitle } = (value ?? {}) as Record<string, unknown>;

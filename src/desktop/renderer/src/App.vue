@@ -11,6 +11,7 @@ import AppMainWorkspace from "./app/AppMainWorkspace.vue";
 import ApplyNotices from "./app/ApplyNotices.vue";
 import ApplySheet from "./app/ApplySheet.vue";
 import ShellNotice from "./app/ShellNotice.vue";
+import ReminderHint from "./app/ReminderHint.vue";
 import { pageTurn } from "./app/leave-dialogs";
 import ReplyHost from "./reply/ReplyHost.vue";
 import { useAppLifecycle } from "./app/use-app-lifecycle";
@@ -36,7 +37,6 @@ const {
   closeSettings,
   guardNavigation,
   openSettingsAt,
-  openTaskFromSettings,
   openTasksFromSettings,
   profileDialogOpen,
   profileRequest,
@@ -156,6 +156,8 @@ function restartTour(): void {
         <ApplySheet v-if="applyingJobId || applySummary" :shell="shell" :jd-id="applyingJobId" />
       </Transition>
       <ApplyNotices :shell="shell" />
+      <ReminderHint v-if="!onboarding.blocking.value"
+        @open="(applicationId, interviewId) => guardNavigation(() => shell.showTracker({ applicationId, interviewId }))" />
       <ShellNotice :shell="shell" @back="guardNavigation(showChat)" />
       <ReplyHost v-if="!onboarding.blocking.value" :api="desktopApi" :new-chat="newReplyChat" @mail="requestPage('today')" />
       <Transition name="overlay-fade">
@@ -203,7 +205,6 @@ function restartTour(): void {
           @restart-tour="restartTour"
           @close="closeSettings"
           @toggle-theme="toggleTheme"
-          @open-agent-task="openTaskFromSettings"
           @open-agent-tasks="openTasksFromSettings"
         />
       </Transition>

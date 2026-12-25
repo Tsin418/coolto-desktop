@@ -64,9 +64,10 @@ async function show(value: ReturnType<typeof setup>) {
 }
 
 test("a mailbox without a client ID offers the setup, not a connect button that can only fail", async () => {
-  const value = setup({ providers: [gmail("none"), outlook()] });
+  // Gmail was set up before, so the section is there; Outlook never was.
+  const value = setup({ providers: [gmail("none"), { ...outlook(), source: "saved", configured: true }] });
   const { root, buttons, press } = await show(value);
-  assert.deepEqual(buttons(), ["填写客户端 ID", "填写客户端 ID", "定期检查收件箱"]);
+  assert.deepEqual(buttons(), ["填写客户端 ID", "连接 Outlook", "更改客户端"]);
   await press("填写客户端 ID");
   assert.match(root.text, /启用 Gmail API/u);
   assert.match(root.text, /7 天后失效/u, "the limits are stated next to the steps");
@@ -80,7 +81,7 @@ test("a mailbox without a client ID offers the setup, not a connect button that 
   await settle();
   assert.equal(value.calls.at(-1),
     'save gmail {"clientId":"1.apps.googleusercontent.com","clientSecret":"test-secret"}');
-  assert.deepEqual(buttons(), ["连接 Gmail", "更改客户端", "填写客户端 ID", "定期检查收件箱"]);
+  assert.deepEqual(buttons(), ["连接 Gmail", "更改客户端", "填写客户端 ID"]);
   assert.doesNotMatch(root.text, /test-secret/u);
 });
 
@@ -100,7 +101,7 @@ test("a sign-in can be canceled, and a refusal says why", async () => {
   value.finish();
   await settle();
   assert.match(root.text, /me@example\.com/u);
-  assert.deepEqual(buttons(), ["断开", "填写客户端 ID", "定期检查收件箱"]);
+  assert.deepEqual(buttons(), ["断开", "填写客户端 ID"]);
 });
 
 test("disconnecting asks once more and says whether the provider ended the access", async () => {
@@ -115,18 +116,25 @@ test("disconnecting asks once more and says whether the provider ended the acces
   assert.equal(value.calls.at(-1), "open https://myaccount.google.com/permissions");
 });
 
-test("an expired connection offers to reconnect and is not offered for the inbox check", async () => {
+test("an expired connection offers to reconnect", async () => {
   const value = setup({ providers: [gmail("saved"), outlook()], connections: [connection({ needsReconnect: true })] });
-  const { root, buttons, press } = await show(value);
+  const { root, buttons } = await show(value);
   assert.match(root.text, /me@example\.com · 连接已失效/u);
-  assert.deepEqual(buttons(), ["重新连接 Gmail", "断开", "填写客户端 ID", "定期检查收件箱"]);
-  await press("定期检查收件箱");
-  assert.equal(stub("MailScheduleLoopDialog").connections[0].needsReconnect, true);
+  assert.deepEqual(buttons(), ["重新连接 Gmail", "断开", "填写客户端 ID"]);
+});
+
+test("who never connected Gmail or Outlook is not asked for a client ID", async () => {
+  const { root, buttons } = await show(setup({ providers: [gmail("none"), outlook()] }));
+  assert.deepEqual(buttons(), []);
+  assert.doesNotMatch(root.text, /客户端 ID|直接连接 Gmail 或 Outlook/u);
+  // In the place of the periodic check: what finds notices without it.
+  assert.match(root.text, /授权码连接邮箱/u);
+  assert.doesNotMatch(root.text, /定期检查收件箱|按间隔/u);
 });
 
 test("pasting a notice comes first; reading a mailbox is the advanced way", async () => {
   const advanced = (root: { byTag(tag: string): { props: Record<string, unknown>; text: string }[] }) => root.byTag("details")[0]!;
-  const { root } = await show(setup({ providers: [gmail("none"), outlook()] }));
+  const { root } = await show(setup({ providers: [gmail("saved"), outlook()] }));
   assert.match(root.text, /邮件、短信、微信消息都可以/u);
   assert.equal(advanced(root).props.open, false);
   assert.match(advanced(root).text, /直接连接 Gmail 或 Outlook/u);

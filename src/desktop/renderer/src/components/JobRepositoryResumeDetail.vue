@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ArchiveRestore, ArrowLeft, ClipboardList, Copy, Eye, Link, Link2Off, Pencil, Search, Send, Trash2,
+  Archive, ArchiveRestore, ArrowLeft, ClipboardList, Copy, Eye, Link, Link2Off, Pencil, Send, Trash2,
 } from "@lucide/vue";
 import { computed } from "vue";
 
@@ -24,7 +24,6 @@ defineEmits<{
   open: [entry: ResumeLibraryEntry];
   record: [];
   tracker: [];
-  automate: [];
   jd: [id: string];
   rename: [];
   copy: [];
@@ -54,8 +53,6 @@ const relatedJobCount = computed(
 const recentApplications = computed(() => props.resume.applications.slice(0, 3));
 const belowStandard = computed(() => belowStandardReasons(props.resume.entry.cloud));
 const archived = computed(() => props.resume.entry.cloud?.status === "archived");
-const canAutomate = computed(() => props.resume.entry.cloud?.status === "active" &&
-  props.resume.entry.cloud.qualityStatus === "passed");
 </script>
 
 <template>
@@ -80,15 +77,6 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
         </span>
       </div>
       <div class="repository-detail-actions">
-        <button
-          class="secondary-button icon-label"
-          type="button"
-          :disabled="!canAutomate"
-          :title="canAutomate ? $t('用此简历启动自动找岗') : $t('需要已保存、未归档且质量检查通过的简历')"
-          @click="$emit('automate')"
-        >
-          <Search :size="14" aria-hidden="true" />{{ $t('自动找岗') }}
-        </button>
         <button
           class="secondary-button icon-label"
           type="button"
@@ -128,6 +116,7 @@ const canAutomate = computed(() => props.resume.entry.cloud?.status === "active"
     </header>
 
     <div class="repository-detail-scroll app-scrollbar">
+      <p class="repository-section-empty">{{ $t('想多投几个岗位：在「找岗位」搜索或关注公司，存下后勾选并点「连续投递」。') }}</p>
       <div class="repository-overview" role="group" :aria-label="$t('简历概览')">
         <span>
           <strong>{{ $t('主要目标') }}</strong>

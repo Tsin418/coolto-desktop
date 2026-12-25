@@ -12,7 +12,7 @@ export const DRAWN_ANSWER_SCRIPT = `
   const isCommand = (text) => /^(?:删除|移除|清空|清除|重置|撤回|撤销|编辑|修改|重命名|重新上传|取消|返回|关闭|上一步|下一步|开通|购买|支付|付款|充值|下载|预览)(?:$|[这此该全]|简历|附件|文件|会员|投递|申请)/.test(text) ||
     /^(?:delete|remove|clear|reset|withdraw|edit|rename|replace|cancel|back|close|previous|next|download|preview|buy|pay|upgrade)(?:$| (?:this|it|all|now|file|resume|application)\\b)/i.test(text);
   /** "确定删除吗" and "ready to submit?" ask before something is done. "是否提交过" asks about the past. */
-  const asksToAct = (question) => /(?:确定|确认|是否)(?:要|现在|立即|马上|直接)*(?:删除|移除|清空|放弃|取消|退出|离开|撤回|覆盖|提交|投递|发送)(?!过|了)|(?:现在|立即|马上)(?:提交|投递|发送)/.test(question) ||
+  const asksToAct = (question) => /(?:确定|确认|是否)(?:要|现在|立即|马上|直接)*(?:删除|移除|清空|放弃|取消|退出|离开|撤回|覆盖|提交|投递|发送)(?!过|了)(?<!是否(?:提交|投递|发送)(?=的))|(?:现在|立即|马上)(?:提交|投递|发送)/.test(question) ||
     /\\bare you sure\\b|\\bready to (?:submit|send|apply)\\b|\\bwant to (?:delete|remove|discard|withdraw)\\b|\\b(?:submit|send|apply) now\\b/i.test(question);
   const cardKind = (el) => String(el.getAttribute('class') || '').split(/\\s+/)[0];
   /** Whole words of the class: "stage" and "checkout" name something else. */
@@ -46,5 +46,5 @@ export const DRAWN_ANSWER_SCRIPT = `
     return null;
   };
   const isPicked = (el) => el.getAttribute('aria-pressed') === 'true' ||
-    /(?:^|[-_\\s])(?<!(?:not|non|un)[-_])(?:active|selected|checked|pressed)(?:$|[-_\\s])/i.test(String(el.className || ''));
+    /(?:^|[-_\\s])(?<!(?:not|non|un)[-_])(?:active|selected|checked|pressed|current)(?:$|[-_\\s])/i.test(String(el.className || ''));
 `;

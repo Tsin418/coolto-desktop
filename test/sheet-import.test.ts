@@ -194,3 +194,15 @@ test("what a table tells of long ago is no answer of this week, a refusal noted 
   await applications.transitionApplication(told.id, { toStatus: "rejected", reason: "很遗憾，您未通过本次面试" });
   assert.deepEqual([(await stats()).thisWeek, (await stats()).heardThisWeek], [0, 1]);
 });
+
+test("an Offer the table told of is on the application, and the last day to answer counts", async () => {
+  const { ports, all, count } = await world();
+  const rows = plan(`公司\t岗位\t投递日期\t状态\t备注\n赤兔\t后端\t2026-11-05\toffer\t42K*15，12/31前答复`);
+  const outcome = await importRecords(chosen(rows), ports, {}, undefined, NOW.getTime());
+  assert.deepEqual(outcome.failed, []);
+  const [saved] = await all();
+  assert.deepEqual([saved!.status, saved!.offer?.salary, saved!.offer?.salaryMonths, saved!.offer?.replyBy],
+    ["offer", 42_000, 15, "2026-12-31"]);
+  assert.equal((await undoImport(outcome.created, ports, {})).removed, 1);
+  assert.equal(count("application"), 0);
+});

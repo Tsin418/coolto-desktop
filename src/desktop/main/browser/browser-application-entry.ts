@@ -6,7 +6,7 @@ import type { ClickTargetHint } from "./browser-click-guards.js";
  */
 const ENTRY = new RegExp(`^(?:${[
   "(?:立即|马上|我要|在线|去|开始|点击)?(?:申请|应聘)(?:该|此|这个|本)?(?:职位|岗位|工作)?", "(?:去)?填写申请表?",
-  "(?:easy |quick )?apply(?: (?:now|here|online|today))?(?: (?:for|to) .{1,160})?",
+  "(?:easy |quick )?apply(?: (?:now|here|online|today|manually))?(?: (?:for|to) .{1,160})?",
   "(?:start|begin|continue) (?:your |my |an |the )?application",
 ].join("|")})$`, "iu");
 /** An address with such a word may already do what the button says. */

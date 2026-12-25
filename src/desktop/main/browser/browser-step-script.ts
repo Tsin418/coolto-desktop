@@ -82,6 +82,19 @@ const STEPS_SCRIPT = `
     }
     return bars.filter(Boolean);
   };
+  const PAGES = /^(?:第\\s*\\d{1,2}\\s*[页頁]\\s*[/／,，、·|]?\\s*[共总總]\\s*\\d{1,2}\\s*[页頁]|page\\s*\\d{1,2}\\s*(?:of|\\/)\\s*\\d{1,2})$/i;
+  const DOCUMENTS = 'iframe,canvas,embed,object,[class*="pdf" i],[class*="preview" i],[class*="viewer" i]';
+  /** "第 1 页 / 共 4 页" above the questions counts the pages of the form. That of a document stands with the document. */
+  const pagesOfForm = (button) => {
+    const found = Array.from(button.ownerDocument.querySelectorAll('p,div,span,small,h4,h5')).filter((el) => !(el.children || []).length && PAGES.test(textOf(el)) && isShown(el));
+    return found.length !== 1 ? [] : found.filter((el) => {
+      let box = above(el);
+      for (let depth = 0; box && depth < 3 && !box.contains(button); depth += 1) box = above(box);
+      const order = box ? Array.from(box.querySelectorAll('*')) : [];
+      return !!box && box.contains(button) && order.indexOf(el) < order.indexOf(button) && !el.closest('[class*="pagina" i],[class*="pager" i]') &&
+        !box.querySelector(DOCUMENTS) && questionsIn(box, button).some(({ kind }) => kind === 'typed');
+    }).map(textOf);
+  };
   const stepsFor = (button, readBody) => {
     const { popup, asks } = windowOf(button);
     const found = [];
@@ -99,6 +112,7 @@ const STEPS_SCRIPT = `
     else {
       const elsewhere = look(button.ownerDocument.body, button, readBody());
       found.push(...linesOf(wordsBeside(button)).filter((line) => line.length <= 40 && /page|页|頁/i.test(line) && !elsewhere.has(line)).map((line) => '${NEAR}' + line));
+      found.push(...pagesOfForm(button).map((line) => '${NEAR}' + line));
       for (let frame = frameOf(button.ownerDocument); frame; frame = frameOf(frame.ownerDocument)) {
         look(frame.ownerDocument.body, frame, frame.ownerDocument.body.innerText);
       }
@@ -137,6 +151,7 @@ export const STEP_SCRIPT = `
     beside: (button) => safely(() => wordsBeside(button), ''),
     questions: (button, isGone) => safely(() => questionsAround(button, isGone), null),
     place: (button) => safely(() => placeOf(button), ''),
+    popupOf, amongFilters, cardOf,
     listsJobs: () => safely(() => Array.from(document.querySelectorAll('ul,ol,tbody,div,section')).slice(0, 1500).some((box) => listedIn(box) === 'jobs'), false),
   };
   })();

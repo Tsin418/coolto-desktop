@@ -1,5 +1,6 @@
 import { ELEMENT_HELPERS_SCRIPT } from "./browser-element-scripts.js";
 import { DRAWING_SCRIPT } from "./browser-arrow-icon.js";
+import { EVIDENCE_SCRIPT } from "./browser-press-evidence-script.js";
 import { SEEN_SCRIPT } from "./browser-seen-script.js";
 import { STEP_SCRIPT } from "./browser-step-script.js";
 
@@ -101,6 +102,13 @@ const DESCRIBED_SCRIPT = `
     .map((id) => el.ownerDocument.getElementById(id)).map((node) => node ? String(node.textContent) : '').join(' ').trim().slice(0, 200), '');`;
 
 const DESCRIBE_SCRIPT = `
+  /** Code written on the element for any part of a click, and on what stands around it: the same click reaches that too. */
+  const ON = ['onclick', 'onmousedown', 'onmouseup', 'onpointerdown', 'onpointerup', 'ontouchstart', 'ontouchend'];
+  const codeOf = (target, isAlone) => fact(() => {
+    const found = [/^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''];
+    for (let at = target, depth = 0; at && at.tagName !== 'BODY' && depth < (isAlone ? 1 : 8); at = up(at), depth += 1) found.push(...ON.map((name) => attr(at, name)));
+    return found.filter(Boolean).join(' ').trim().slice(0, 800);
+  }, '');
   const describe = (target, keepWords) => {
     const words = keepWords ? wordsOf(target).trim() : '';
     const choice = target.tagName === 'INPUT' && ['checkbox', 'radio'].includes(target.type);
@@ -132,7 +140,7 @@ const DESCRIBE_SCRIPT = `
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
       painted: keepWords && !hasWords(words + value) && (target.tagName === 'CANVAS' || !!target.querySelector('canvas')),
       opensList: attr(target, 'role') === 'combobox' || attr(target, 'aria-haspopup') === 'listbox',
-      code: [attr(target, 'onclick'), /^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''].join(' ').trim().slice(0, 400),
+      code: codeOf(target, !keepWords || isAnswer(target)),
       drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
     };
   };
@@ -158,8 +166,11 @@ const DESCRIBE_SCRIPT = `
     return found.slice(0, 6);
   }, []);`;
 
-/** What the host needs to judge a click before it happens. All of it is the page's own text. `written`: fields filled in on this page. */
-export function buildClickHintScript(fillId: string, written: readonly string[] = []): string {
+/**
+ * What the host needs to judge a click before it happens. All of it is the page's own text.
+ * `written`: fields filled in on this page. `open`: the field whose list or calendar was opened last.
+ */
+export function buildClickHintScript(fillId: string, written: readonly string[] = [], open: string | null = null): string {
   return `(() => {
   ${ELEMENT_HELPERS_SCRIPT}
   ${ANSWER_SCRIPT}
@@ -170,6 +181,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
   ${STEP_SCRIPT}
   ${DRAWING_SCRIPT}
   ${SEEN_SCRIPT}
+  ${EVIDENCE_SCRIPT}
   const el = findEl(${JSON.stringify(fillId)});
   if (!el) return null;
   const ownRole = String(el.getAttribute('role') || '').toLowerCase();
@@ -190,6 +202,7 @@ export function buildClickHintScript(fillId: string, written: readonly string[] 
     place: around.place(target),
     around: around.questions(target, ${JSON.stringify(written)}.some((id) => { const field = findEl(id); return !field || !field.getClientRects().length; })),
     reaches: reachedFrom(target),
+    evidence: fact(() => evidence(target, ${JSON.stringify(open)}), null),
   };
 })();`;
 }

@@ -36,6 +36,7 @@ export const firstMinutesMessages: Record<string, string> = {
   "填写申请表：{what}": "Fill in the application form: {what}",
   "核对完了，接着填下一页": "Checked. Go on with the next page",
   "接着填下一页：{what}": "Go on with the next page: {what}",
+  "按钮处理好了，接着做：{what}": "The button is taken care of. Go on: {what}",
   "填申请表": "Application form",
   "存下这个岗位：{what}": "Save this job: {what}",
   "看岗位": "Job",

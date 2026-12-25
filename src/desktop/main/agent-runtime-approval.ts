@@ -71,6 +71,7 @@ export async function resolveAgentApproval(options: {
     const resumeUploadContinuation = prepareResumeUploadContinuation(
       context.agent, options.requestId, options.decision,
     );
+    context.fill?.take(undefined, options.stop);
     if (resumeUploadContinuation) context.fill?.goOn(options.stop);
     const resumeStrategyChoice = pendingResumeStrategyChoice(
       context.agent, options.requestId, options.decision,

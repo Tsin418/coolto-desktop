@@ -81,7 +81,7 @@ ${FIELD_SEEN_SCRIPT}
   };
 
   const selector =
-    'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], ' +
+    'input, textarea, select, button, summary, a[href], [contenteditable=""], [contenteditable="true"], ' +
     '[draggable="true"], [data-drop-target], [role="option"], [role="row"], ' +
     '[role="listitem"], [role="treeitem"], [role="tab"], [role="button"], [role="link"], ' +
     '[role="combobox"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="gridcell"]';
@@ -136,7 +136,7 @@ ${FIELD_SEEN_SCRIPT}
       if (el.isContentEditable && !isTopEditable(el)) continue;
       const isPlain = plain.includes(el);
       // Fields before links and plain elements, so the limit never cuts a field off.
-      const rank = isPlain ? 2 : el.tagName === 'A' || ['row', 'listitem', 'gridcell', 'link'].includes(el.getAttribute('role')) ? 1 : 0;
+      const rank = isPlain ? 2 : ['A', 'SUMMARY'].includes(el.tagName) || ['row', 'listitem', 'gridcell', 'link'].includes(el.getAttribute('role')) ? 1 : 0;
       found.push({ el, isPlain, rank });
     }
     for (const el of root.querySelectorAll('*')) if (el.shadowRoot) visit(el.shadowRoot);

@@ -2,15 +2,16 @@
 import { savedApplications, type ApplicationPages } from "../../../inbox-signals/saved-applications.js";
 import type { CompanyBoards } from "../../../job-search/board-reader.js";
 import { placeMatch } from "../../../job-search/cities.js";
+import { CompanySources } from "../../../job-search/company-sources.js";
 import { keywordScore } from "../../../job-search/keywords.js";
-import { JobSourceError, type PoliteJobFetcher } from "../../../job-search/job-reader.js";
-import { JOB_GONE } from "../../../job-search/job-text.js";
+import type { PoliteJobFetcher } from "../../../job-search/job-reader.js";
 import { failureText, type JobSearch, type SearchSnapshot } from "../../../job-search/search.js";
 import { MAX_DISMISSED, MAX_UNSAVED, type SavedSearchState, type SearchStateStore } from "../../../job-search/search-state.js";
 import { jobSearchSource } from "../../../job-search/sources/index.js";
 import type { FoundJob, JobSearchQuery } from "../../../job-search/types.js";
 import type { FoundJobView, JobBoardView, JobSearchResult, JobSearchState, SaveFoundJobsResult } from "../../shared/types.js";
 import { companyName, FollowedCompanyChecks } from "./followed-company-checks.js";
+import { FoundJobMemory } from "./found-job-memory.js";
 import { boardView, jobView, resultView, stateView, type ViewContext } from "./job-search-views.js";
 import { savedMarks, saveFoundJobs, type JobLibrary } from "./saved-jobs.js";
 import { SearchStateHolder } from "./search-state-holder.js";
@@ -29,11 +30,9 @@ export interface JobSearchDeps {
   now?(): Date;
 }
 
-const MAX_REMEMBERED = 4_000;
-
 export class JobSearchService {
-  /** Jobs the renderer may name by id; it never hands back the job itself. */
-  readonly #jobs = new Map<string, FoundJob>();
+  readonly #jobs: FoundJobMemory;
+  readonly #companySources: CompanySources;
   readonly #state: SearchStateHolder;
   readonly #companies: FollowedCompanyChecks;
   /** Found jobs that turned out to be a saved one with another address. */
@@ -51,6 +50,8 @@ export class JobSearchService {
       state: this.#state, boards: deps.boards, isOpen: () => deps.isOpen(),
       changed: () => this.#announce(), now: () => deps.now?.() ?? new Date(),
     });
+    this.#companySources = new CompanySources(deps.boards, () => deps.now?.().getTime() ?? Date.now());
+    this.#jobs = new FoundJobMemory({ state: this.#state, boards: deps.boards, fetcher: deps.fetcher });
   }
 
   public async state(): Promise<JobSearchState> {
@@ -58,6 +59,8 @@ export class JobSearchService {
     const context = await this.#look(state);
     // One saved another way, such as from the built-in browser, is off the list for good.
     await this.#forget((state.unsaved ?? []).filter((job) => context.jdIdOf(job)).map(({ id }) => id)).catch(() => undefined);
+    // Not waited for: the list is shown at once and hears of each company as it is read.
+    void this.#companies.checkNeverRead(state.companies)?.then(() => this.#announce()).catch(() => undefined);
     return stateView(await this.#state.load(), context, this.#companies.checking);
   }
 
@@ -73,15 +76,24 @@ export class JobSearchService {
     const run = this.#running = new AbortController();
     // Remembering the words is a convenience; without it the search still works.
     await this.#state.change((state) => ({ ...state, lastQuery: query })).catch(() => undefined);
-    await this.#look(await this.#state.load());
+    const saved = await this.#state.load();
+    await this.#look(saved);
+    const reads: Array<Promise<unknown>> = [];
+    const companies = this.#companySources.sources(saved.companies, {
+      refresh, signal: run.signal,
+      onRead: (id, page, at) => { reads.push(this.#companies.record(id, page, query, at).catch(() => false)); },
+      onFailed: (id, error) => { reads.push(this.#companies.failed(id, error).then(() => true, () => false)); },
+    });
     const result = (snapshot: SearchSnapshot): JobSearchResult => {
       if (this.#running === run) this.#last = { query, snapshot };
-      for (const { job } of snapshot.matches) this.#remember(job);
+      for (const { job } of snapshot.matches) this.#jobs.remember(job);
       return resultView(query, snapshot, this.#context);
     };
-    return result(await this.deps.search.run(query, {
-      refresh, signal: run.signal, onProgress: (snapshot) => onProgress(result(snapshot)),
-    }));
+    const found = await this.deps.search.run(query, {
+      refresh, signal: run.signal, companies, onProgress: (snapshot) => onProgress(result(snapshot)),
+    });
+    if ((await Promise.all(reads)).some(Boolean)) await this.#announce();
+    return result(found);
   }
 
   public async last(): Promise<JobSearchResult | null> {
@@ -89,17 +101,18 @@ export class JobSearchService {
   }
 
   public async detail(jobId: string): Promise<{ job: FoundJobView; text: string }> {
-    const listed = await this.#job(jobId);
-    const job = await this.#complete(listed);
+    const job = await this.#jobs.complete(await this.#jobs.find(jobId));
     const state = await this.#state.load();
     const query = this.#last?.query;
-    const city = !jobSearchSource(job.source) ? state.companyFilter.city : query && query.kind !== "remote" ? query.city : "";
+    // A followed company's job can be opened from the search or from its own list.
+    const searched = Boolean(jobSearchSource(job.source) || this.#last?.snapshot.matches.some((match) => match.job.id === job.id));
+    const city = !searched ? state.companyFilter.city : query && query.kind !== "remote" ? query.city : "";
     const unsureOfPlace = placeMatch(job.location, city) === "wide";
     // Remembered for the next time; the text is shown even when it cannot be written down.
     if (!state.viewed.includes(job.id)) {
       await this.#state.change((now) => ({ ...now, viewed: [...now.viewed, job.id].slice(-MAX_DISMISSED) })).catch(() => undefined);
     }
-    const score = query && jobSearchSource(job.source) ? keywordScore(query.keyword, job.title, job.text) : undefined;
+    const score = query && searched ? keywordScore(query.keyword, job.title, job.text) : undefined;
     const context = await this.#look(await this.#state.load());
     return { job: jobView(job, context, { unsureOfPlace, ...(score === undefined ? {} : { score }) }), text: job.text };
   }
@@ -107,8 +120,8 @@ export class JobSearchService {
   /** One after the other: a job that is being saved is known to the next request. */
   public save(jobIds: readonly string[]): Promise<SaveFoundJobsResult> {
     const next = this.#saving.then(async () => {
-      const jobs = await Promise.all(jobIds.map((id) => this.#job(id)));
-      const result = await saveFoundJobs(jobs, this.deps.library, (job) => this.#complete(job), failureText);
+      const jobs = await Promise.all(jobIds.map((id) => this.#jobs.find(id)));
+      const result = await saveFoundJobs(jobs, this.deps.library, (job) => this.#jobs.complete(job), failureText);
       for (const { id, jdId } of result.existing) this.#sameAsSaved.set(id, jdId);
       const done = [...result.saved, ...result.existing].map(({ id }) => id);
       // Only bookkeeping: the jobs are saved whether or not this can be written down.
@@ -123,7 +136,7 @@ export class JobSearchService {
   /** Writes down which jobs a batch still has to save, so that quitting does not lose them; `false` forgets them. */
   public async keep(jobIds: readonly string[], keep: boolean): Promise<void> {
     if (keep) {
-      const jobs = await Promise.all(jobIds.map((id) => this.#job(id)));
+      const jobs = await Promise.all(jobIds.map((id) => this.#jobs.find(id)));
       await this.#state.change((state) => ({
         ...state, unsaved: [...(state.unsaved ?? []).filter(({ id }) => !jobIds.includes(id)), ...jobs].slice(-MAX_UNSAVED),
       }));
@@ -183,41 +196,6 @@ export class JobSearchService {
     const found = await this.deps.boards.locate(address);
     const page = await this.deps.boards.read(found.provider, found.sourceKey, { keyword: "", city: "" });
     return boardView(found, companyName(found, page.company), page);
-  }
-
-  async #job(id: string): Promise<FoundJob> {
-    const kept = async () => {
-      const { companies, unsaved = [] } = await this.#state.load();
-      return [...companies.flatMap(({ jobs }) => jobs), ...unsaved].find((known) => known.id === id);
-    };
-    const job = this.#jobs.get(id) ?? await kept();
-    if (!job) throw new Error("这个岗位的内容已经不在了，请重新搜索");
-    return job;
-  }
-
-  async #complete(job: FoundJob): Promise<FoundJob> {
-    if (job.complete) return job;
-    const source = jobSearchSource(job.source);
-    const { companies, companyFilter } = await this.#state.load();
-    const company = source ? undefined : companies.find(({ id }) => id === job.source);
-    // Kept by a cut off batch and unfollowed since: nobody can read the rest of its text now.
-    if (!source && !company) throw new Error("这个岗位的内容已经不在了，请重新搜索");
-    const reading = source?.detail ? source.detail(job, this.deps.fetcher.reader(source.hosts))
-      : company ? this.deps.boards.detail(job, company.provider, company.sourceKey, companyFilter) : Promise.resolve(job);
-    const complete = await reading.catch((cause: unknown) => {
-      // The address of the job is ours, not one the user could correct.
-      throw cause instanceof JobSourceError && (cause.status === 404 || cause.status === 410) ? new Error(JOB_GONE, { cause }) : cause;
-    });
-    this.#remember(complete);
-    return complete;
-  }
-
-  #remember(job: FoundJob): void {
-    // A text that was read in full is not replaced by the summary of a later search.
-    if (!job.complete && this.#jobs.get(job.id)?.complete) return;
-    this.#jobs.delete(job.id);
-    this.#jobs.set(job.id, job);
-    if (this.#jobs.size > MAX_REMEMBERED) this.#jobs.delete(this.#jobs.keys().next().value!);
   }
 
   async #look(state: SavedSearchState): Promise<ViewContext> {

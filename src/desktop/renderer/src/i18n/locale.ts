@@ -41,6 +41,7 @@ import { stepsMessages } from "./catalog-steps.js";
 import { fillPadMessages } from "./catalog-fill-pad.js";
 import { oldPageNameMessages } from "./catalog-old-page-names.js";
 import { togetherMessages } from "./catalog-together.js";
+import { companySearchMessages } from "./catalog-company-search.js";
 
 export type AppLocale = "zh-CN" | "en-US";
 
@@ -72,6 +73,7 @@ export const appLocale = ref<AppLocale>(firstLocale(stored, runtime?.navigator?.
 const messages: Record<string, string> = {
   ...oldPageNameMessages,
   ...tourSampleMessages,
+  ...companySearchMessages,
   ...commonMessages,
   ...profilePreferenceMessages,
   ...dataBackupMessages,

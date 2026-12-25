@@ -39,7 +39,7 @@ export interface ConversationAgentContext {
   scopeTools: (text?: string, signals?: TurnSignals) => Promise<void>;
   approvalManager: ApprovalManager;
   /** The write access that came with a click on "fill in this form". */
-  fill?: { take(ticket: string, stop: AbortSignal): void; goOn(stop: AbortSignal): void; ended(stopped: boolean, ticket?: string): void };
+  fill?: { take(ticket: string | undefined, stop: AbortSignal): void; goOn(stop: AbortSignal): void; ended(stopped: boolean, ticket?: string): void };
   experienceSyncProposals: ResumeExperienceSyncProposalPort;
   preferences: PreferenceReaderV1;
   preferenceSuggestions: PreferenceSuggestionStore;

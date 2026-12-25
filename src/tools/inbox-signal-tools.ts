@@ -63,7 +63,7 @@ export function createInboxSignalTools(
       name: "list_mail_connections", label: "列出已连接邮箱",
       description:
         "列出当前账号已连接的 Gmail/Outlook ID、Provider 和账号邮箱，" +
-        "用于准备邮件 Loop；不返回 token、scope 或邮件内容。",
+        "用于准备读一次新邮件的任务；不返回 token、scope 或邮件内容。",
       parameters: Type.Object({}),
       execute: async () => result({ connections: await controller.listConnections() }),
     };

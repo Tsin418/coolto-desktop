@@ -1,5 +1,6 @@
 import type { AgentTaskV1 } from "../../../agent-task/task-types.js";
 import { hostText } from "../host-language.js";
+import { noticesHidden } from "../notice-privacy.js";
 import type { ShowSystemNotice } from "../system-notices.js";
 
 const WAITS: Partial<Record<NonNullable<AgentTaskV1["waiting"]>["reason"], string>> = {
@@ -37,7 +38,8 @@ export class TaskNotices {
     this.#told.set(task.id, moment);
     const goal = task.goal.replace(/\s+/gu, " ").trim();
     this.show(
-      { title: hostText(title), body: goal.length > MAX_GOAL ? `${goal.slice(0, MAX_GOAL)}…` : goal },
+      // The goal often names the company.
+      { title: hostText(title), body: noticesHidden() ? "" : goal.length > MAX_GOAL ? `${goal.slice(0, MAX_GOAL)}…` : goal },
       () => waits ? this.open("conversation", task.conversationId) : this.open("task", task.id),
     );
   }

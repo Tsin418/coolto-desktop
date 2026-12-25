@@ -36,7 +36,6 @@ export const savedLocallyMessages: Record<string, string> = {
     "This experience has two versions with different content. Resolve this before editing.",
   "最近一次修改未能保存，需要先处理后才能继续编辑。": "The latest change could not be saved. Resolve this before editing.",
   "处理保存问题": "Resolve save problem",
-  "需要已保存、未归档且质量检查通过的简历": "Requires a saved, unarchived resume that passed the quality check",
   "请先将简历保存到简历库": "Save the resume to the library first",
   "这条偏好有两个不同的版本；可采用另一版本，或重新应用本机规则。":
     "This preference has two different versions. Use the other version, or reapply your rule.",

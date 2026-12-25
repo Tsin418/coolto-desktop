@@ -16,7 +16,7 @@ const entry = (text: string, change: Partial<ClickTargetHint> = {}): ClickTarget
 });
 
 test("a plain link of the same site to the application form is an address to open", () => {
-  for (const text of ["Easy Apply", "Apply", "Apply now", "Apply for this job", "Quick apply", "申请职位", "立即申请", "申请该岗位", "应聘", "去申请"]) {
+  for (const text of ["Easy Apply", "Apply", "Apply now", "Apply for this job", "Quick apply", "Apply manually", "申请职位", "立即申请", "申请该岗位", "应聘", "去申请"]) {
     assert.equal(applicationEntryUrl(entry(text), ORIGIN), `${ORIGIN}/jobs/7/apply`, text);
     assert.equal(evaluateClickTarget(entry(text), ORIGIN).allow, false, `${text}: it is still never pressed`);
   }

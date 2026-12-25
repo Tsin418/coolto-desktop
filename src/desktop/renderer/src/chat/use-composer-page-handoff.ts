@@ -17,6 +17,10 @@ import { keepTicket, labelled } from "./request-label";
  * What the browser hands to the chat. While an answer is being written it waits for its turn: the
  * click must not be lost. Only the last page waits, as that is the one the user looks at now.
  */
+const LINES = {
+  fill_form: "填写申请表：{what}", press_next: "核对完了，接着填下一页", next_page: "接着填下一页：{what}", pressed: "按钮处理好了，接着做：{what}",
+} as const;
+
 export function useComposerPageHandoff(input: {
   draft(text: string): void;
   analyze(text: string): void;
@@ -36,7 +40,7 @@ export function useComposerPageHandoff(input: {
     const title = plainPageTitle(page.title);
     if (isFormIntent(page.intent)) {
       const text = labelled(formInstruction(page, page.intent, title, translateFormat), {
-        line: page.intent === "fill_form" ? "填写申请表：{what}" : page.intent === "press_next" ? "核对完了，接着填下一页" : "接着填下一页：{what}",
+        line: LINES[page.intent],
         doing: "填申请表", company: page.job?.company, role: page.job?.title, what: page.job ? undefined : title,
       });
       const send = (chat: FillChatOpened = "unknown") => {

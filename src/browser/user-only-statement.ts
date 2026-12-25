@@ -8,7 +8,7 @@ const DOCUMENT = "(?:协议|政策|条款|声明|须知|守则|告知书|通知�
 const LEGAL = new RegExp([
   `(?:阅读|知悉|知晓|了解|同意|接受|授权|遵守|认可)[^。；;\\n]{0,40}${DOCUMENT}`, `${DOCUMENT}[^。；;\\n]{0,20}(?:同意|接受|授权)`,
   "(?:我|本人|已|仔细|认真)[^。；;\\n]{0,6}阅读", "(?:本人|我)[^。；;\\n]{0,6}(?:承诺|保证|声明)", "(?:本人|我)(?:在此|特此|同意)*授权",
-  "(?:承诺|保证|声明|确认)[^。；;\\n]{0,40}(?:真实|属实|无虚假|法律责任)",
+  "(?:承诺|保证|声明|确认)[^。；;\\n]{0,40}(?:真实|属实|无虚假|法律责任)", "(?:信息|资料|内容|材料|所填|填写)[^。；;\\n]{0,12}(?:真实|属实|准确无误|无虚假)", "(?:知悉|知晓)并|(?:同意|接受|愿意|配合)[^。；;\\n]{0,6}(?:背景(?:核查|审查)|背调|核实)",
   "\\bI (?:hereby |also |do |have read[^.]{0,60} and )*(?:agree|consent|certify|attest|acknowledge|declare|authori[sz]e|confirm|accept|affirm|swear)\\b",
   "\\bI (?:have|'ve) read\\b", "\\bconsent(?:s|ing)? to\\b", "\\bby (?:checking|ticking|clicking|selecting)\\b[^.]{0,60}\\b(?:you|i)\\b",
   "\\b(?:agree|accept|acknowledge|read)\\b[^.]{0,80}\\b(?:terms|privacy|polic(?:y|ies)|conditions|agreement|notice|disclaimer|statement)\\b",

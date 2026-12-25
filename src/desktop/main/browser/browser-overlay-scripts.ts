@@ -25,7 +25,7 @@ const COPY = {
     field: "审核字段：", accept: "✓ 接受", reject: "× 拒绝",
     pending: "待审核", accepted: "已接受", rejected: "已拒绝",
     rejectedByHand: "请在网页上重选",
-    open: "还有 {total} 项必填要你自己完成：{names}", more: " 等", separator: "、",
+    open: "还有 {total} 项要你自己完成：{names}", more: " 等", separator: "、",
   },
   "en-US": {
     region: "Fill review", title: "Coolto filled these fields. Review each change.",
@@ -33,7 +33,7 @@ const COPY = {
     field: "Review field: ", accept: "✓ Accept", reject: "× Reject",
     pending: "Pending", accepted: "Accepted", rejected: "Rejected",
     rejectedByHand: "Choose again on the page",
-    open: "{total} required left for you: {names}", more: " …", separator: ", ",
+    open: "{total} left for you: {names}", more: " …", separator: ", ",
   },
 } as const;
 
@@ -77,12 +77,12 @@ ${OVERLAY_UI_RUNTIME_SCRIPT}
 }
 
 function openFieldsText(fields: readonly OpenField[], locale: BrowserLocale): string {
-  const required = fields.filter(({ reason }) => reason !== "yours" && reason !== "changed");
-  if (required.length === 0) return "";
+  const left = fields.filter(({ reason }) => !reason || reason === "missed" || reason === "decide");
+  if (left.length === 0) return "";
   const copy = COPY[locale];
-  const names = required.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);
-  return copy.open.replace("{total}", String(required.length))
-    .replace("{names}", () => names + (required.length > 6 ? copy.more : ""));
+  const names = left.slice(0, 6).map((field) => field.label.slice(0, 40)).join(copy.separator);
+  return copy.open.replace("{total}", String(left.length))
+    .replace("{names}", () => names + (left.length > 6 ? copy.more : ""));
 }
 
 export function buildOverlayPollScript(): string {

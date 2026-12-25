@@ -85,7 +85,7 @@ test("the replies on offer follow the state of the application", () => {
   assert.equal(coming.suggested, "confirm");
   assert.ok(coming.kinds.includes("times") && !coming.kinds.includes("accept"));
   const offered = of("offer", []);
-  assert.deepEqual(offered.kinds, ["accept", "extend", "decline"]);
+  assert.deepEqual(offered.kinds, ["accept", "negotiate", "extend", "decline"]);
   assert.equal(offered.suggested, undefined, "no answer to an offer is presumed");
   assert.equal(of("screening", [], { answering: true }).suggested, "times");
   assert.equal(of("applied", []).suggested, "follow_up");
@@ -149,4 +149,21 @@ test("a time typed into a reply is checked against the interviews that are writt
   assert.deepEqual(at("2026-12-28T07:10:00.000Z"), ["other", false], "too close");
   assert.deepEqual([at("2026-12-28T08:00:00.000Z"), at("2026-12-29T02:00:00.000Z"), at("2026-12-30T02:00:00.000Z")],
     [undefined, undefined, undefined]);
+});
+
+test("asking for more names only the figures the user has, and leaves the rest blank to fill in", () => {
+  for (const lang of ["zh", "en"] as const) {
+    for (const length of ["short", "mail"] as const) {
+      const empty = writeReply("negotiate", lang, length, bare);
+      assert.match(empty.body, /____/u, "the figure is the user's to say");
+      assert.doesNotMatch(`${empty.subject}\n${empty.body}`, /undefined|null|NaN|\d|另一家|别家|其他公司|other offer|another (?:offer|company)/iu);
+      assert.equal(length === "mail", empty.subject !== "");
+    }
+  }
+  const salary = salaryText({ ...emptyOffer(), salary: 25_000, salaryMonths: 15 }, "zh");
+  const asked = writeReply("negotiate", "zh", "mail", { ...bare, salary, wanted: " 月薪 30,000 元 " }).body;
+  assert.match(asked, /税前 25,000元\/月（15 薪）/u);
+  assert.match(asked, /能否调整到月薪 30,000 元/u);
+  assert.doesNotMatch(asked, /____/u);
+  assert.match(writeReply("negotiate", "en", "short", { ...bare, wanted: "CNY 30,000 a month" }).body, /CNY 30,000 a month/u);
 });

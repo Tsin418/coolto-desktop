@@ -52,12 +52,12 @@ export class BrowserWindowManager {
       tabs: () => this.#host.tabs,
       taken: () => this.#agentStatus.taskId() !== null,
       mayWrite: () => this.#page.operator.checkWriteAccess().ok,
+      review: () => this.#page.operator.isReviewing() ? "running" : this.#page.operator.getFillLog().length > 0 ? "written" : "none",
       handOver: (page, show) => emitters.openPageInApp(page, show),
       changed: () => this.pushState(),
       consent: () => this.#page.operator.fillConsent, focus: () => this.#host.focus(),
     });
-    this.#page = createPageOperation(this.#host, this.#presentation, emitters, (outcome) => this.#forms.reviewed(outcome),
-      () => { void this.#forms.guide.nextLeftToUser(); }, (more) => this.#forms.guide.settled(more));
+    this.#page = createPageOperation(this.#host, this.#presentation, emitters, this.#forms.link());
     this.#agentController = new BrowserAgentControllerImpl({
       tabs: () => this.#host.tabs,
       activeContext: () => this.#page.resolveActive(),
@@ -188,7 +188,10 @@ export class BrowserWindowManager {
    * B4: 用户点「中止填写」→ 转入 Overlay 让用户逐字段决定，
    * 已写入字段不能绕过审核直接生效。
    */
-  public abortFill(): void { this.#page.review.abortFill(); }
+  public abortFill(): void {
+    this.#forms.stopped();
+    this.#page.review.abortFill();
+  }
 
   /** A click on a line of the list in the chat: bring the page forward and point at the field. */
   public async revealField(fillId: string): Promise<boolean> {

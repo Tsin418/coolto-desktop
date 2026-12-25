@@ -294,20 +294,23 @@ test("a card for one upload keeps what was filled in before it on the list to ch
 });
 
 test("what the user or the site put into a field is not replaced; what this fill wrote may be corrected", async () => {
+  const kept: string[] = [];
   const attempt = async (held: string, text: string, over: { own?: boolean; card?: boolean } = {}) => {
     let wrote = false;
+    kept.length = 0;
     const contents = { isDestroyed: () => false, isCrashed: () => false, getURL: () => FORM, mainFrame: undefined,
       executeJavaScript: async () => held, executeJavaScriptInIsolatedWorld: async () => held };
     const ctx = { tabId: "t", origin: "https://hr.example", webContents: contents };
     const writes = new BrowserPageWrites({
       clicks: {}, names: { written() {} }, oneFill: () => !over.card, requireGranted: () => ctx, onWritten: () => undefined,
-      requireField: async () => ({ ctx }), fillLog: { has: () => over.own === true, record: () => undefined },
-      missed: { watch: async () => { wrote = true; return { elementType: "input", label: "姓名", valueBefore: "", valueAfter: text }; } },
+      requireField: async () => ({ ctx, label: "姓名" }), fillLog: { has: () => over.own === true, record: () => undefined },
+      missed: { isAnswered: () => false, kept: (...what: string[]) => { kept.push(...what); }, watch: async () => { wrote = true; return { elementType: "input", label: "姓名", valueBefore: "", valueAfter: text }; } },
     } as never);
     const error = await writes.fill("name", text).then(() => "", (cause: Error) => cause.message);
     return wrote ? "written" : error;
   };
   assert.match(await attempt("陈小雨", "王大明"), /已经有内容.*没有改动/u);
+  assert.deepEqual(kept, ["t", "name", "姓名", "陈小雨"], "and the list for the user says so");
   assert.equal(await attempt("陈小雨", "王大明", { own: true }), "written");
   assert.equal(await attempt("陈小雨", "王大明", { card: true }), "written", "a card named the change, and the review can undo it");
   assert.equal(await attempt("", "王大明"), "written");

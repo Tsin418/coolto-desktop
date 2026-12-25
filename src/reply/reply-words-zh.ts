@@ -25,7 +25,7 @@ export function writeChinese(kind: ReplyKind, length: ReplyLength, facts: ReplyF
 
 const SUBJECTS: Readonly<Record<ReplyKind, string>> = {
   confirm: "确认参加", times: "面试时间", ask: "咨询面试安排", thanks: "面试感谢", follow_up: "咨询进展",
-  accept: "接受 Offer", extend: "申请延长答复期限", decline: "回复 Offer", withdraw: "退出招聘流程",
+  accept: "接受 Offer", negotiate: "关于薪资", extend: "申请延长答复期限", decline: "回复 Offer", withdraw: "退出招聘流程",
 };
 
 function job({ company, role }: ReplyFacts): string {
@@ -101,6 +101,12 @@ const BODIES: Readonly<Record<ReplyKind, Body>> = {
       facts.startDate ? `我记下的入职日期是${dayText(facts.startDate, "zh")}，如需调整请告诉我。` : "",
     ].join(""),
     "后续的材料和流程请告诉我，期待加入！",
+  ],
+  // No other employer is named and no figure is made up: what is missing stays blank for the user.
+  negotiate: (facts) => [
+    `非常感谢${job(facts)}的 Offer，我很期待加入。`,
+    `${facts.salary ? `目前给出的薪资是${facts.salary}。` : ""}结合岗位职责和我的经验，想和您商量一下薪资，能否调整到${facts.wanted?.trim() || "____"}？`,
+    "如果有其他可以调整的部分，也欢迎告诉我。期待您的回复，谢谢！",
   ],
   extend: (facts) => [
     `非常感谢${job(facts)}的 Offer。`,

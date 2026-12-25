@@ -16,7 +16,7 @@ function harness(onClick: (tabs: string[]) => void) {
     executeJavaScript: async (script: string) => {
       if (script.includes("inForm:")) {
         return { tagName: "A", type: null, typeAttribute: null, role: null, ariaLabel: "", text: "Backend Engineer",
-          value: "", name: "", id: "", testId: "", title: "", href: "https://jobs.example/1", className: "", download: false, inForm: false };
+          value: "", name: "", id: "", testId: "", title: "", href: "https://jobs.example/1", className: "", download: false, inForm: false, leaves: true };
       }
       if (script.includes("autocomplete: attr(")) return null;
       if (script.includes("target.click()")) onClick(tabs);

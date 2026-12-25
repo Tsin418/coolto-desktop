@@ -6,7 +6,7 @@ export interface BrowserFillLeftView {
   label: string;
   personal: boolean;
   fillId?: string;
-  reason?: "yours" | "missed" | "changed";
+  reason?: "yours" | "missed" | "changed" | "decide" | "kept";
 }
 
 export interface BrowserFillRecordView {
@@ -121,7 +121,9 @@ export interface BrowserPageHandoffView {
   title: string;
   url: string;
   /** The last two go on with a form of several pages, after the user went through one of them. */
-  intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page";
+  intent?: "context" | "analyze_jd" | "fill_form" | "press_next" | "next_page" | "pressed";
+  /** With `pressed`: what the button says that the user pressed. */
+  button?: string;
   /** The saved job the page belongs to, when it is known. */
   job?: { jdId?: string; title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
   /** The tab with the form: its next pages go to the same chat. */

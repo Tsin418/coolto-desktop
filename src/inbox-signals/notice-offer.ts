@@ -53,7 +53,9 @@ const START = /入职(?:日期|时间)?|报到|到岗|\bstart(?:ing)? date\b|\bs
 /** `today` dates what names no year. */
 export function readOfferTerms(text: string, today: string): OfferTerms {
   // "25,000" is one number; the comma must not end its clause.
-  const plain = plainTimeText(text).replace(/(?<=\d),(?=\d{3}(?!\d))/gu, "");
+  const plain = plainTimeText(text).replace(/(?<=\d),(?=\d{3}(?!\d))/gu, "")
+    // "1万5" and "2万8千" are one figure; "40万5险一金" is not.
+    .replace(/(\d+)万(\d)千?(?![\d.万千kKwW险薪个年月天次倍])/gu, "$1.$2万");
   const clauses = plain.split(/[。；;！!？?\n，,、]|\.\s|\s\+\s|\bplus\b|另外|外加|另(?:有|加)/iu)
     .map((item) => item.trim()).filter(Boolean);
   const terms: OfferTerms = {};

@@ -38,7 +38,7 @@ export async function exportData(run) {
   run.backup = await savedFile(run, ".json");
   const text = run.backup.bytes.toString("utf8");
   if (/陈晓岚|820ms/u.test(text)) throw new Error("The export is readable without its password");
-  await app.click("取消");
+  await app.click("完成");
   return `${Object.entries(run.before).map(([kind, count]) => `${count} ${kind}`).join(", ")}; ${Math.round(run.backup.bytes.length / 1024)} KB`;
 }
 

@@ -11,7 +11,7 @@ import type { Reply } from "./use-reply";
 
 /** What can be chosen for the one kind of reply on screen. */
 const props = defineProps<{ reply: Reply }>();
-const { kind, slots, asked, extendTo, terms, data, zone } = props.reply;
+const { kind, slots, asked, extendTo, wanted, terms, data, zone } = props.reply;
 
 const wall = (at: number) => wallTimeOf(new Date(at).toISOString(), zone.value);
 const zoneName = () => zoneText(zone.value, slots.value[0]?.start ?? Date.now(), appLocale.value === "zh-CN" ? "zh" : "en");
@@ -73,6 +73,15 @@ function toggle(item: AskItem): void {
         <input type="checkbox" :checked="asked.includes(item)" @change="toggle(item)">{{ $t(label) }}</label>
     </div>
   </fieldset>
+  <template v-else-if="kind === 'negotiate'">
+    <label class="reply-field"><span>{{ $t('你期望的薪资（不填就留空位）') }}</span>
+      <input v-model="wanted" maxlength="100" data-testid="reply-wanted" :placeholder="$t('例如：税前 30,000 元/月')"></label>
+    <p v-if="!wanted.trim()" class="reply-note">{{ $t('发之前把回复里的 ____ 换成你的数字。') }}</p>
+    <div v-if="data?.application.offer && (data.application.offer.salary !== null || data.application.offer.totalPackage !== null)"
+      class="reply-checks">
+      <label><input v-model="terms.salary" type="checkbox">{{ $t('写上记下的薪资') }}</label>
+    </div>
+  </template>
   <label v-else-if="kind === 'extend'" class="reply-field">
     <span>{{ $t('想延到哪天（可以不填）') }}</span>
     <input v-model="extendTo" type="date" :min="data?.application.offer?.replyBy ?? undefined" max="9999-12-31">

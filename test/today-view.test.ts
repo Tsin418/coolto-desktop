@@ -425,3 +425,14 @@ test("somebody tracking applications without a model is told about the interview
   assert.deepEqual(page.events, ["openApplication 云帆 round"]);
   page.unmount();
 });
+
+test("asking to see a batch of imported applications shows every one of them", async () => {
+  const applications = Array.from({ length: 9 }, (_, at) => applicationRecord(`旧公司${at}`, { status: "applied", appliedAt: ago(40 * 24) }));
+  const page = await open({ applications });
+  assert.ok(!page.has("旧公司8"));
+  await page.click("点开看看");
+  assert.ok(applications.every((item) => page.has(item.id)));
+  await page.click("收起");
+  assert.ok(!page.has("旧公司8"));
+  page.unmount();
+});

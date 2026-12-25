@@ -47,6 +47,16 @@ function remember(text: string, shown: ShownRequest): void {
   if (labels.size > KEPT) labels.delete(labels.keys().next().value!);
 }
 
+/** Two chats with one name cannot be told apart, so the later one is numbered. */
+export function keepApart(text: string, taken: readonly string[]): void {
+  const shown = labels.get(text);
+  if (!shown?.title || !taken.includes(shown.title)) return;
+  let count = 2;
+  const numbered = () => `${shown.title!.slice(0, 74)} (${count})`;
+  while (taken.includes(numbered())) count += 1;
+  remember(text, { ...shown, title: numbered() });
+}
+
 /** The text to send or edit again for a sent message; unchanged, it shows as the same line. */
 export function wholeRequest(message: { content: string; original?: string }): string {
   const { content, original } = message;

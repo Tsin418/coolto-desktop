@@ -49,3 +49,26 @@ export function quietFollowUp(
   const limit = stage === 2 ? limits.interviewed : stage === 1 ? limits.screening : limits.applied;
   return days >= limit ? { application, stage, days, stale: days >= STALE_DAYS } : undefined;
 }
+
+/** Saved within a minute of each other, this many came in one go: a table, not one application after another. */
+const ONE_GO_MS = 60_000;
+const ONE_GO_FEWEST = 6;
+
+/** Splits off the never answered that arrived together, so that the page can say them in one line. */
+export function arrivedTogether(items: readonly TodayFollowUp[]): { apart: TodayFollowUp[]; together: TodayFollowUp[] } {
+  const quiet = items.filter((item) => item.stage === 0)
+    .map((item) => [Date.parse(item.application.createdAt), item] as const)
+    .sort(([left], [right]) => left - right);
+  const together = new Set<TodayFollowUp>();
+  let run: TodayFollowUp[] = [];
+  let last = 0;
+  for (const [time, item] of [...quiet, [Number.POSITIVE_INFINITY, undefined] as const]) {
+    if (time - last > ONE_GO_MS) {
+      if (run.length >= ONE_GO_FEWEST) for (const one of run) together.add(one);
+      run = [];
+    }
+    if (item) run.push(item);
+    last = time;
+  }
+  return { apart: items.filter((item) => !together.has(item)), together: items.filter((item) => together.has(item)) };
+}

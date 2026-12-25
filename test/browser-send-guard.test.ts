@@ -37,6 +37,12 @@ function formPage(attrs: Record<string, string>, ...inner: (MiniNode | string)[]
       }
       return isHeld;
     },
+    clickEvent: (target: MiniElement, isTrusted: boolean) => {
+      let isHeld = false;
+      for (const listener of listeners.get("click") ?? []) listener({ target, isTrusted, preventDefault: () => { isHeld = true; }, stopImmediatePropagation: () => undefined });
+      return isHeld;
+    },
+    pressing: (target: MiniElement) => { Object.assign(window.__coolto_send_guard as object, { own: target }); },
     userPresses: (path: unknown[] = []) => { for (const listener of listeners.get("pointerdown") ?? []) listener({ isTrusted: true, composedPath: () => path }); },
     later: () => { clock += 5_000; },
     button: () => document.querySelector("button")!,
@@ -146,4 +152,29 @@ test("keys the assistant presses do not end the guard, those of the user do", as
   assert.equal(leaves("https://hr.example/toudi"), true);
   contents.emit("before-input-event", {}, { type: "keyDown" });
   assert.equal(leaves("https://hr.example/toudi"), false);
+});
+
+test("a button that sends is not pressed by the page itself after the assistant did something", () => {
+  const press = (page: ReturnType<typeof formPage>, by: "page" | "user" = "page") => page.clickEvent(page.button(), by === "user");
+  for (const mode of ["write", "answer", "look", "click"] as const) {
+    const page = formPage(POST, el("button", { type: "button" }, "投递"));
+    page.arm(mode);
+    assert.equal(press(page), true, mode);
+    assert.equal(page.stopped(), true, "and is told");
+    assert.equal(press(page, "user"), false);
+  }
+  const chat = formPage(POST, el("button", { type: "button" }, "立即沟通"));
+  chat.arm("write");
+  assert.equal(press(chat), true);
+  const other = formPage(POST, el("button", { type: "button" }, "展开"));
+  other.arm("look");
+  assert.equal(press(other), false, "the page may go on opening things");
+  const theirs = formPage(POST, el("button", { type: "button" }, "投递"));
+  theirs.arm("write");
+  theirs.userPresses();
+  assert.equal(press(theirs), false, "what follows from the user's press is the user's");
+  const own = formPage(POST, el("button", { type: "button" }, "发布时间排序"));
+  own.arm("look");
+  own.pressing(own.button());
+  assert.equal(press(own), false, "the assistant's press was judged before");
 });

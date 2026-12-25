@@ -19,7 +19,8 @@ import { sendGuardOf } from "./browser-send-guard.js";
 import { uploadPageFile } from "./browser-page-file-upload.js";
 import { BrowserChoiceWatcher } from "./browser-choice-watcher.js";
 import { BrowserFillLog } from "./browser-fill-log.js";
-import { BrowserFillConsent } from "./browser-fill-consent.js";
+import type { BrowserFillConsent } from "./browser-fill-consent.js";
+import { clickAsStep, createFillConsent } from "./browser-fill-consent-host.js";
 import { BrowserMissedFields } from "./browser-missed-fields.js";
 import { readFieldKind } from "./browser-field-kind.js";
 import { BrowserFieldNames } from "./browser-field-state.js";
@@ -27,7 +28,7 @@ import { observationNotes, openFieldsOf } from "./browser-open-fields.js";
 import { BrowserPageAccessState } from "./browser-page-access-state.js";
 import { BrowserPageWrites } from "./browser-page-writes.js";
 import { changedAnswers } from "./browser-written-check.js";
-import { fillTargetOf, writeTargetOf } from "./browser-write-target.js";
+import { writeTargetOf } from "./browser-write-target.js";
 import type {
   ActiveTabContext, ActiveTabResolver, FilePicker, ReviewStarter, WriteAccessLifecycle,
 } from "./browser-page-operator-ports.js";
@@ -54,7 +55,10 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     private readonly lifecycle: WriteAccessLifecycle,
     private readonly filePicker: FilePicker,
   ) {
-    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, lifecycle.onNextLeft);
+    this.#clicks = new BrowserPageClick(activeTab, new BrowserChoiceWatcher(), this.#fillLog, {
+      onNextLeft: () => lifecycle.onNextLeft?.(), questionOf: (fillId) => this.#names.questionOf(fillId), isAnswered: (ctx, fillId) => this.#missed.isAnswered(ctx.tabId, fillId),
+      onLeftToUser: (ctx, button) => lifecycle.onLeftToUser?.(ctx, button.answers ? this.#missed.left(ctx.tabId, button) : button) ?? false,
+    });
     this.#writes = new BrowserPageWrites({
       clicks: this.#clicks, fillLog: this.#fillLog, missed: this.#missed, names: this.#names,
       requireGranted: () => this.#requireGranted(), oneFill: () => gate.snapshot().oneFill === true, requireField: (fillId) => this.#requireWritableField(fillId),
@@ -67,22 +71,9 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
     this.#accessState = new BrowserPageAccessState(
       gate, () => { this.#fillLog.clear(); this.#missed.clear(); }, lifecycle.onRevoked,
     );
-    this.fillConsent = new BrowserFillConsent({
-      gate, target: () => fillTargetOf(activeTab), unchecked: () => this.getFillLog().length > 0,
-      open: ({ tabId, origin }, fresh) => {
-        if (fresh) this.#fillLog.clear(tabId);
-        gate.grant("帮我填这张表", tabId, origin, true);
-        this.lifecycle.onGranted();
-        this.#accessState.changed();
-      },
-      attention: () => this.lifecycle.onAttention?.(),
-      // With nothing written there is nothing left to keep the tab for.
-      ended: (more) => {
-        const over = this.gate.isEnded() && !this.gate.isReviewing() && !this.fillConsent.refusal();
-        if (over && !this.getFillLog().length) this.#end("one-fill-done");
-        else this.#accessState.changed();
-        this.lifecycle.onFillEnded?.(more);
-      },
+    this.fillConsent = createFillConsent({
+      gate, activeTab, lifecycle, fillLog: this.#fillLog, unchecked: () => this.getFillLog(),
+      accessChanged: () => this.#accessState.changed(), end: (cause) => this.#end(cause),
     });
   }
   public isWriteAccessGranted(): boolean {
@@ -140,6 +131,8 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public activeWriteTarget(): { tabId: string; origin: string | null; title?: string } | null { return writeTargetOf(this.activeTab); }
   public async tagElements(preferredText?: string): Promise<FormElementSummary[]> {
     const ctx = this.#requireGranted();
+    // Looking for the fields scrolls the page, and some pages act on what comes into view.
+    await sendGuardOf(ctx.webContents).armToRead();
     const result = await tagPageElements(ctx.webContents, ctx.origin, preferredText);
     this.#names.note(result);
     this.gate.touch();
@@ -152,9 +145,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
 
   public async clickElement(fillId: string): Promise<PageClickOutcome> {
     const { ctx } = await this.#requireWritableField(fillId, "click");
-    this.fillConsent.pressed();
-    const outcome = await this.#clicks.click(ctx, fillId);
-    this.fillConsent.pressed();
+    const outcome = await clickAsStep(this.fillConsent, ctx, () => this.#clicks.click(ctx, fillId));
     this.gate.touch();
     return outcome;
   }
@@ -162,7 +153,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   public async scrollTo(fillId: string): Promise<void> {
     const ctx = this.#requireGranted();
     // Some pages act on what comes into view.
-    await sendGuardOf(ctx.webContents).arm("write");
+    await sendGuardOf(ctx.webContents).armToRead();
     await scrollPageToElement(ctx.webContents, fillId);
     this.gate.touch();
   }
@@ -190,6 +181,7 @@ export class BrowserPageOperatorImpl implements BrowserPageOperator {
   }
   public async readOpenFields(): Promise<OpenField[]> {
     const { tabId, webContents } = this.#requireGranted();
+    await sendGuardOf(webContents).armToRead();
     const fields = await readRawSummaries(webContents);
     this.#missed.compare(tabId, fields);
     const changed = changedAnswers(this.#fillLog.list(tabId), fields);

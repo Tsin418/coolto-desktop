@@ -81,7 +81,7 @@ watch(() => props.focusRequest, (request) => {
     <div v-else-if="tasks.tasks.value.length === 0" class="tasks-empty">
       <Bot :size="24" :stroke-width="1.5" aria-hidden="true" />
       <h2>{{ $t('还没有后台任务') }}</h2>
-      <p>{{ $t('可以在简历里点「自动找岗」，在「设置 → 邮箱与日历」里开启定期检查，或在对话里交代一件要慢慢做的事。') }}</p>
+      <p>{{ $t('在对话里交代一件要在浏览器里慢慢做的事，它就会出现在这里。找岗位请到「找岗位」搜索或关注公司。') }}</p>
     </div>
     <div v-else class="tasks-workspace" :class="{ 'show-mobile-detail': mobileDetail }">
       <aside class="tasks-list-pane app-scrollbar">

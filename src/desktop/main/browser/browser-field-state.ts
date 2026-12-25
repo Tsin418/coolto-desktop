@@ -18,6 +18,7 @@ type Named = Pick<FormElementSummary, "fillId" | "label" | "text" | "checked">;
  */
 export class BrowserFieldNames {
   readonly #named = new Map<string, Named>();
+  #asked: { fillId: string; question: string } | null = null;
 
   public note(fields: readonly Named[]): void {
     this.#named.clear();
@@ -27,6 +28,9 @@ export class BrowserFieldNames {
   /** Its own answer can become part of the name of a field, so it is not compared again. */
   public written(fillId: string): void { this.#named.delete(fillId); }
 
+  /** What the option that was looked at last answers, as a person reads it. */
+  public questionOf(fillId: string): string { return this.#asked?.fillId === fillId ? this.#asked.question : ""; }
+
   /** Returns what the field is called now, when that could be read. */
   public async assertUnchanged(
     contents: WebContents, fillId: string, { origin, use }: { origin: string | null; use: "write" | "click" },
@@ -35,6 +39,7 @@ export class BrowserFieldNames {
     if (origin && browserSitePolicyForOrigin(origin)) return undefined;
     const state = await runPageScript<Partial<FieldState> | null>(contents, buildFieldStateScript(fillId));
     if (!state || typeof state.label !== "string") return undefined;
+    this.#asked = { fillId, question: typeof state.question === "string" ? state.question : "" };
     if (use === "write" && state.shown === false) {
       throw new Error("field_hidden：这个字段在页面上看不见，没有填写。如果它应该填，请用户自己在网页上看一下");
     }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { LOCAL_PACKAGE_NAME } from "../src/desktop/main/app-identity.js";
+import { APP_USER_MODEL_ID, LOCAL_PACKAGE_NAME } from "../src/desktop/main/app-identity.js";
 
 // scripts/verify-upgrade.mjs runs on build machines only. These are the rules it judges by.
 interface Installed {
@@ -98,5 +98,9 @@ test("an uninstall keeps the data and removes what the program itself left", asy
   assert.match(builder, /^ {2}deleteAppDataOnUninstall: false$/mu);
   const script = await readFile("build/installer.nsh", "utf8");
   assert.match(script, /\$\{ifNot\} \$\{isUpdated\}[\s\S]*RMDir \/r "\$LOCALAPPDATA\\\$\{APP_PACKAGE_NAME\}-updater"[\s\S]*DeleteRegKey HKCU "Software\\Classes\\coolto"/u);
+  // The start with the computer would point at a program that is gone; its name is the app's id.
+  for (const key of ["CurrentVersion\\Run", "StartupApproved\\Run"]) {
+    assert.ok(script.includes(`${key}" "${APP_USER_MODEL_ID}"`), key);
+  }
   assert.doesNotMatch(script, /\$APPDATA/u);
 });

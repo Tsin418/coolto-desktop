@@ -66,7 +66,7 @@ export class BrowserReviewOrchestrator {
     if (!contents) throw new Error("无活跃标签，无法启动审核");
     this.deps.emitFillProgress(records, true, openFields);
     await this.#overlay.start(contents, records, { ...this.deps.presentation(), openFields }, {
-      formLeft: () => operator.fillConsent?.hasLeft() ?? false,
+      formLeft: () => operator.fillConsent?.mayBeGone() ?? false,
       onDecision: (fillId, decision) =>
         this.deps.emitReviewDecision(fillId, decision),
       onComplete: (outcome) => {

@@ -188,6 +188,8 @@ export interface DesktopApi {
     desktopPrefs(): Promise<DesktopShellPrefs>;
     setAlwaysOnTop(value: boolean): Promise<DesktopShellPrefs>;
     setCloseToTray(value: boolean): Promise<DesktopShellPrefs>;
+    setHideNoticeNames(value: boolean): Promise<DesktopShellPrefs>;
+    setOpenAtLogin(value: boolean): Promise<DesktopShellPrefs>;
     /** The language of the tray, native dialogs and notifications. */
     setLanguage(language: "zh-CN" | "en-US"): Promise<void>;
   };
@@ -207,4 +209,8 @@ export interface DesktopShellPrefs {
   alwaysOnTop: boolean;
   /** The X hides the window to the tray instead of quitting. Always so on macOS. */
   closeToTray: boolean;
+  /** Left out while names are shown. */
+  hideNoticeNames?: boolean;
+  /** Left out where starting with the computer is not offered. */
+  openAtLogin?: boolean;
 }

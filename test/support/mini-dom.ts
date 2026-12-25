@@ -99,6 +99,10 @@ export class MiniElement {
     const all = this.parentElement?.children ?? [];
     return all[all.indexOf(this) - 1] ?? null;
   }
+  get nextElementSibling(): MiniElement | null {
+    const all = this.parentElement?.children ?? [];
+    return all[all.indexOf(this) + 1] ?? null;
+  }
   get options(): MiniElement[] { return this.querySelectorAll("option"); }
   getBoundingClientRect() {
     const { width = 100, height = 20, left = 0, top = 0 } = this.styles;

@@ -29,7 +29,8 @@ export function matchJobs(jobs: readonly FoundJob[], filter: JobFilter, now = Da
 function match(job: FoundJob, { keyword, city, kind }: JobFilter, now: number): MatchedJob | undefined {
   if (job.closesAt && Date.parse(job.closesAt) < now) return undefined;
   if (kind === "remote" && !job.remote) return undefined;
-  const firstJob = FIRST_JOB.test(job.title);
+  // A campus careers page holds campus jobs only, and their titles seldom say so.
+  const firstJob = FIRST_JOB.test(job.title) || job.source.startsWith("moka/campus/");
   // "实习" typed as the keyword is a wish for exactly those.
   if (kind === "social" && firstJob && !FIRST_JOB.test(keyword)) return undefined;
   if (kind === "campus" && !firstJob && !["ncss", "baidu"].includes(job.source)) return undefined;

@@ -21,7 +21,7 @@ export interface PickedOption {
 export interface ListPickerHost {
   run<T>(script: string): Promise<T>;
   /** Throws when the entry may not be clicked: a personal question, or a button that sends something. */
-  check(entryId: string): Promise<void>;
+  check(entryId: string, use?: "opens" | "entry"): Promise<void>;
 }
 
 export function listPickerHost(contents: WebContents, check: ListPickerHost["check"]): ListPickerHost {
@@ -38,7 +38,7 @@ export async function pickListOption(host: ListPickerHost, fillId: string, value
   try {
     const trigger = await host.run<ListTrigger>(buildListTriggerScript(fillId));
     if (!trigger?.ok) throw new Error(trigger?.reason ?? "list_failed");
-    if (!trigger.isTextInput) await host.check(trigger.id);
+    if (!trigger.isTextInput) await host.check(trigger.id, "opens");
     const opened = await view(host, buildOpenListScript(fillId, trigger.id), seen);
     if (!opened.open && !opened.searchable) {
       throw new Error("not_a_list：点开该字段后没有出现可选列表，请改用 browser_fill_field，或请用户自己选择");

@@ -38,10 +38,17 @@ const IN_YOUR_NAME = [
 ];
 const COMMITS = new RegExp([...PAYS, ...REPLIES, ...LETS_IN, ...TELLS_OTHERS, ...BEGINS, ...IN_YOUR_NAME].join("|"), "iu");
 const VISIBLE = new RegExp(TELLS_OTHERS.join("|"), "iu");
+const REPLIES_OR_BINDS = new RegExp([...REPLIES, ...LETS_IN, ...BEGINS, ...IN_YOUR_NAME].join("|"), "iu");
+const closeUp = (text: string): string => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/(?<=\p{Script=Han}) | (?=\p{Script=Han})/gu, "");
 
 /** The words of a button that commits the user, else "". */
 export function commitWord(texts: readonly string[]): string {
-  return texts.map((text) => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/(?<=\p{Script=Han}) | (?=\p{Script=Han})/gu, "")).find((text) => text.length <= 60 && COMMITS.test(text)) ?? "";
+  return texts.map(closeUp).find((text) => text.length <= 60 && COMMITS.test(text)) ?? "";
+}
+
+/** The same for an entry of a list: "接受 Offer", "预约面试". What it says of money is an answer there. */
+export function replyWord(texts: readonly string[]): string {
+  return texts.map(closeUp).find((text) => text.length <= 60 && REPLIES_OR_BINDS.test(text)) ?? "";
 }
 
 /** The same for a tick or a switch, where only showing the user's data to others counts. */

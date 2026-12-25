@@ -188,6 +188,8 @@ const api: DesktopApi = {
     desktopPrefs: () => ipcRenderer.invoke("window:desktop-prefs"),
     setAlwaysOnTop: (value) => ipcRenderer.invoke("window:set-always-on-top", value),
     setCloseToTray: (value) => ipcRenderer.invoke("window:set-close-to-tray", value),
+    setHideNoticeNames: (value) => ipcRenderer.invoke("window:set-hide-notice-names", value),
+    setOpenAtLogin: (value) => ipcRenderer.invoke("window:set-open-at-login", value),
     setLanguage: (language) => ipcRenderer.invoke("window:set-language", language),
   },
   data: dataPreloadApi,
