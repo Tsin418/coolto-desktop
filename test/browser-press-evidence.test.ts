@@ -136,3 +136,85 @@ test("a cross that stands in every row of a list is told from the one of a windo
   assert.equal(evidenceOf(el("ul", {}, row("提示", it("button", {}, "×")), el("li", {}, "其他"))).rows, false);
   assert.equal(evidenceOf(el("div", {}, it("button", {}, "×"))).rows, false);
 });
+
+test("the open tab may have a class of its own in front, and names of places on the page need no open one", () => {
+  const nav = (...items: MiniNode[]) => el("ul", { class: "resume-nav" }, ...items);
+  assert.equal(evidenceOf(nav(el("li", { class: "active p" }, "在线简历"), it("li", { class: "p" }, "附件简历"))).part, "tab");
+  assert.equal(evidenceOf(nav(el("li", { class: "tab on" }, "职位描述"), it("li", { class: "tab" }, "公司介绍"))).part, "tab");
+  assert.equal(evidenceOf(nav(el("li", {}, "在线简历"), it("li", {}, "附件简历"))).part, "", "none is open");
+  const anchors = (href: string) => el("nav", {}, el("a", { href: "#overview" }, "Overview"), it("a", { href }, "Benefits"));
+  assert.equal(evidenceOf(anchors("#benefits")).part, "tab");
+  for (const href of ["#", "#/benefits", "/benefits"]) assert.notEqual(evidenceOf(anchors(href)).part, "tab", href);
+});
+
+test("the line over a row is read for tabs, cards and chips, also from outside their box", () => {
+  const card = (text: string, make: typeof it = el) => make("li", { class: "job-card" }, text);
+  assert.equal(evidenceOf(el("p", {}, "求职状态（招聘方可见）"), el("div", { role: "tablist" }, el("div", { role: "tab", "aria-selected": "true" }, "暂不考虑"), it("div", { role: "tab" }, "随时到岗"))).over, "求职状态（招聘方可见）");
+  assert.equal(evidenceOf(el("h3", {}, "选择岗位"), el("ul", {}, card("前端"), card("后端", it))).over, "选择岗位");
+  assert.equal(evidenceOf(el("div", {}, el("span", {}, "薪资"), el("b", {}, "不限"), it("b", {}, "15-20K"))).over, "薪资");
+});
+
+const hand = { cursor: "pointer" };
+const styled = (node: MiniNode): MiniNode => ({ ...node, style: hand });
+
+test("one of a list in a window carries its title, a button in it does not", () => {
+  const list = (...more: MiniNode[]) => evidenceOf(window(el("h4", {}, "选择城市"), el("ul", {}, styled(it("li", {}, "成都")), styled(el("li", {}, "武汉"))), ...more));
+  assert.deepEqual((({ part, asked }) => ({ part, asked }))(list()), { part: "pick", asked: "选择城市" });
+  assert.equal(evidenceOf(window(el("h4", {}, "选择城市"), it("button", {}, "完成"), el("button", {}, "取消"))).part, "");
+  assert.equal(evidenceOf(window(el("h4", {}, "选择城市"), styled(it("li", {}, "成都")))).part, "", "one of one is no choice");
+});
+
+test("a list that opens below its field belongs to it, one elsewhere on the page does not", () => {
+  const field = el("div", { class: "form-item" }, el("label", {}, "期望行业"), styled(el("div", { class: "s-select", "data-fill-id": "open" }, "请选择")));
+  const list = (cls: string) => el("div", { class: cls }, el("ul", {}, styled(it("li", {}, "互联网")), styled(el("li", {}, "金融"))));
+  const partOf = (...children: MiniNode[]) => miniPage(...children).run<ClickTargetHint>(buildClickHintScript("it", [], "open")).evidence!.part;
+  assert.equal(partOf(field, list("dropdown")), "entry");
+  assert.equal(partOf(field, list("sidebar")), "");
+  assert.equal(partOf(field, el("p", {}, "其他"), list("dropdown")), "");
+});
+
+test("a day is known by its whole date, a month by the head of its calendar, an arrow by its class", () => {
+  const day = (name: string) => evidenceOf(el("div", { role: "grid" }, it("button", { "aria-label": name }, "15"))).part;
+  for (const name of ["choose Tuesday 15 June 2027", "Choose Wednesday, June 15th, 2027", "15 June 2027", "2027年6月15日", "2027年6月15日 星期二", "2027-06-15"]) assert.equal(day(name), "day", name);
+  for (const name of ["Tuesday 15 June 2027, 3 slots available", "Book Tuesday 15 June 2027", "6月15日 可预约", "15"]) assert.equal(day(name), "", name);
+  const head = (cls: string, text: string) => evidenceOf(el("div", { class: cls }, it("span", { role: "button" }, text))).part;
+  for (const [cls, text] of [["el-date-picker__header", "2024 年"], ["ant-picker-header", "9月"], ["MuiPickersCalendarHeader-root", "June 2027"]] as const) assert.equal(head(cls, text), "page", cls);
+  assert.equal(head("header", "2024 年"), "");
+  assert.equal(head("ant-picker-header", "确认 9月"), "");
+  const arrow = (list: string, item: string, text = "›") => evidenceOf(el("ul", { class: list }, el("li", { class: item }, it("button", { "aria-label": "right" }, text)))).part;
+  assert.equal(arrow("ant-pagination", "ant-pagination-next"), "page");
+  assert.equal(arrow("pagination", "next"), "page");
+  assert.equal(arrow("exam", "next"), "", "no pager");
+  assert.equal(arrow("ant-pagination", "ant-pagination-next", "提交"), "");
+});
+
+test("numbers are days in a calendar, not in a scale", () => {
+  const numbers = (from: number, to: number, cls: string) => evidenceOf(el("div", { class: cls }, ...Array.from({ length: to - from + 1 }, (_, i) => (i === 5 ? it : el)("span", {}, String(from + i))))).part;
+  assert.equal(numbers(1, 30, "days"), "day");
+  assert.equal(numbers(1, 31, "x"), "day", "a whole month needs no name");
+  assert.equal(numbers(0, 23, "time-picker"), "day", "the hours of a picker");
+  const alone = (cls: string, style = {}) => evidenceOf({ ...el("div", { class: cls }, ...Array.from({ length: 30 }, (_, i) => (i === 5 ? it : el)("span", {}, String(1 + i)))), style }).alone;
+  assert.deepEqual([alone("calendar"), alone("date-picker"), alone("calendar", { position: "absolute" })], ["day", "", ""], "one that has opened is not alone");
+  for (const cls of ["nps", "scale", "candidate-rating"]) assert.equal(numbers(0, 10, cls), "", cls);
+});
+
+test("the heading of a button is the last one before it, not the first of the page", () => {
+  const near = evidenceOf(el("main", {}, el("h1", {}, "个人中心"), el("section", {}, el("h3", {}, "谁可以看到我"), el("p", {}, "x".repeat(200)), it("button", {}, "保存")), el("h3", {}, "教育经历"))).near;
+  assert.match(near, /谁可以看到我/u);
+  assert.match(evidenceOf(el("h1", {}, "个人中心"), el("h3", {}, "谁可以看到我"), el("label", {}, "所有招聘者"), it("button", {}, "保存")).near, /谁可以看到我/u, "also where no box holds them");
+  assert.doesNotMatch(evidenceOf(el("div", {}, el("h1", {}, "个人中心"), el("h3", {}, "谁可以看到我"), el("p", {}, "x".repeat(200)), it("button", {}, "保存"), el("h3", {}, "教育经历"))).near, /个人中心|教育经历/u);
+});
+
+test("a heading with a number opens its part, and pay without a question only filters", () => {
+  assert.equal(evidenceOf(el("div", { class: "group" }, it("button", { "aria-expanded": "false" }, "Engineering (12)"))).part, "fold");
+  assert.equal(evidenceOf(el("div", { class: "group" }, it("button", { "aria-expanded": "false" }, "更多操作"))).part, "");
+  const row = (texts: string[], ...before: MiniNode[]) => evidenceOf(el("section", {}, ...before, el("div", { class: "chips" }, ...texts.map((text, at) => styled((at ? el : it)("span", { class: "chip" }, text)))))).part;
+  assert.equal(row(["15-20K", "20-30K", "50K以上"]), "filter");
+  assert.equal(row(["15-20K", "20-30K"], el("p", {}, "期望薪资")), "answer", "a question about it");
+  assert.notEqual(row(["3个月", "12个月"]), "filter", "as long as a membership lasts");
+});
+
+test("the words of a card do not grow together", () => {
+  const job = evidenceOf(it("a", { href: "#t" }, el("span", {}, "Customer Success Manager"), el("span", {}, "Stockholm")));
+  assert.deepEqual([job.part, job.asked], ["card", "Customer Success Manager Stockholm"]);
+});

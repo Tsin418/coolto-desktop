@@ -105,7 +105,7 @@ const STEPS_SCRIPT = `
       for (const head of Array.from(root.querySelectorAll('h1,h2,h3')).slice(0, 12)) {
         if (isShown(head) && !isElsewhere(head)) found.push('${HEADING}' + textOf(head).slice(0, 60));
       }
-      found.push(...linesOf(text).filter((line) => line.length > 1 && line.length <= 60 && /步|step|page/i.test(line) && !elsewhere.has(line)));
+      found.push(...linesOf(text).filter((line) => line.length > 1 && line.length <= 60 && (/步|step|page/i.test(line) || /^\\d{1,2}\\s*[/／]\\s*\\d{1,2}\\s+\\S/.test(line)) && !elsewhere.has(line)));
       return elsewhere;
     };
     if (popup && asks.length) look(popup, button, popup.innerText);
@@ -151,7 +151,7 @@ export const STEP_SCRIPT = `
     beside: (button) => safely(() => wordsBeside(button), ''),
     questions: (button, isGone) => safely(() => questionsAround(button, isGone), null),
     place: (button) => safely(() => placeOf(button), ''),
-    popupOf, amongFilters, cardOf,
+    popupOf, amongFilters, cardOf, spelled,
     listsJobs: () => safely(() => Array.from(document.querySelectorAll('ul,ol,tbody,div,section')).slice(0, 1500).some((box) => listedIn(box) === 'jobs'), false),
   };
   })();

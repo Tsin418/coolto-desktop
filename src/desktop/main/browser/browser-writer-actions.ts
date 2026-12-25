@@ -93,9 +93,7 @@ export function buildClickScript(fillId: string, mode: "read" | "click", written
   const isChanged = () => seen !== null && seenOf(judged) !== seen;
   if (isChanged()) return { ok: false, reason: 'changed', clicked: false };
   try {
-    pointAt(target);
-    // Some buttons say something else once the mouse is on them.
-    if (target.isConnected && isChanged()) return { ok: false, reason: 'changed', clicked: false };
+    if (!pointAt(target, isChanged) || target.isConnected && isChanged()) return { ok: false, reason: 'changed', clicked: false };
     if (target.isConnected) asOwn(target, () => target.click());
     return { ok: true };
   } catch (e) {

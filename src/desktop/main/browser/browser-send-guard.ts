@@ -1,6 +1,6 @@
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
 
-import { addressActs, addressOnlyKeeps, createsApplication, readSends, requestSends } from "../../../browser/acting-address.js";
+import { addressActs, addressOnlyKeeps, createsApplication, readSends, requestSends, requestTells } from "../../../browser/acting-address.js";
 import type { PageHeldBack } from "../../../browser/types.js";
 import { bodySends } from "../../../browser/request-body.js";
 import { runPageScript } from "./browser-page-script.js";
@@ -84,7 +84,7 @@ export class BrowserSendGuard {
     if (resourceType === "script") return /[?&](?:callback|jsonp\w*|cb)=/iu.test(url) && readSends(url);
     if (/^GET$/iu.test(method)) return resourceType === "subFrame" ? addressActs(url) : readSends(url);
     const body = sentBody(details);
-    return requestSends(method, url) || bodySends(body) || this.#mode !== "click" && createsApplication(method, url, body);
+    return requestSends(method, url) || bodySends(body) || this.#mode !== "click" && (createsApplication(method, url, body) || requestTells(method, url));
   }
 
   /** Whether a worker sent this for the page here. The user may be sending something in another tab of the same site. */

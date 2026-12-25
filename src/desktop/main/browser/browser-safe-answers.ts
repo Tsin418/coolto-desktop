@@ -15,9 +15,9 @@ const DECIDES = new RegExp([
   `(?:自动|立即|现在|马上|直接|同时|一并|确[定认]|是否|要不要|准备)(?:(?![过了曾的])[^，。?？]){0,6}${DOES}(?!过|了|的)`,
   "(?:自动|立即|现在|马上|直接|确[定认])(?:(?![过了曾的])[^，。?？]){0,4}申请(?!过|了|人|的|材料|表)",
   "(?:授权|允许|同意)[^。?？]{0,20}(?:简历|资料|信息|联系方式|数据|查询|核实|背调|企业|公司|平台|第三方|我们)", "授权(?!专利)",
-  "(?:简历|资料|档案|主页)[^。?？]{0,10}(?:公开|可见|开放|隐藏)", "(?:企业|公司|hr|招聘者|招聘方|对方|他人|别人|所有人)可见|(?:向|给|对)(?:企业|公司|hr|招聘者|招聘方|对方|他人|别人|所有人|平台)[^。?？]{0,4}(?:展示|公开|开放|显示|发送|透露)", "(?:让|给|被|供)[^。?？]{0,10}(?:看[到见]|查看|浏览|联系|搜索?到|找到)",
+  "(?:简历|资料|档案|主页)[^。?？]{0,10}(?:公开|可见|开放|隐藏)", "(?:企业|公司|hr|招聘者|招聘方|对方|他人|别人|所有人) ?可见|(?:向|给|对)(?:企业|公司|hr|招聘者|招聘方|对方|他人|别人|所有人|平台)[^。?？]{0,4}(?:展示|公开|开放|显示|发送|透露)", "(?:让|给|被|供)[^。?？]{0,10}(?:看[到见]|查看|浏览|联系|搜索?到|找到)",
   "联系(?:我|您|你)的?[^。?？]{0,6}(?:雇主|单位|公司|领导|主管|上级|同事|证明人|推荐人)", "(?:推荐|转|调剂?)(?:至|到|给)(?:其他|别的)(?:岗位|职位|部门|公司|企业)", "\\bcontact (?:your|my) (?:(?:current|previous|present|former|last) )?(?:employers?|managers?|supervisors?|references?)\\b",
-  "(?:简历|资料|信息|联系方式|手机号?|电话|微信)(?:转)?(?:留|推荐|转|共享|分享|提供|交|开放|展示|透露)(?:给|到|至)", "(?:公开|开放|展示|推荐)给|(?:公开|开放)(?:我的|简历|资料)|谁可以(?:看|联系)|加入[^。]{0,8}人才(?:库|社区)",
+  "(?:简历|资料|信息|联系方式|手机号?|电话|微信)(?:转)?(?:留|推荐|转|共享|分享|提供|交|开放|展示|透露|发送?|投递?|递|寄|传|同步)(?:给|到|至)(?!邮箱|以下)", "\\bwho (?:should|can|will|may) (?:receive|get|see|view|contact)\\b", "(?:公开|开放|展示|推荐)给|(?:公开|开放)(?:我的|简历|资料)|谁可以(?:看|联系)|加入[^。]{0,8}(?:库|社区|名单|计划)|(?:将|把)(?:我|您|你)的(?:个人)?(?:简历|资料|档案|联系方式|手机号?|作品)",
   "(?:接受|同意|参加|出席)(?!过|了)[^。?？]{0,6}(?:offer|录用|邀请|邀约)(?!码)",
   // "Ready?" and "都核对好了吗" ask whether to go ahead.
   "(?:核对|检查|准备|确认|填写?|都|想)好了?(?:吗|没|么|[?？])|就这样[^。]{0,4}[吗?？]|没问题了?[吗?？]|最后(?:一步|确认)", "\\b(?:all set|good to go|are you ready|looks? (?:good|right|ok))\\b|^(?:ready|done|finished)\\?",
@@ -114,7 +114,7 @@ export function answerDoes(texts: readonly string[], asked: string, place: Answe
 }
 
 /** A tick that tells others is no fact about the user, also among the questions of a form. */
-const TELLS_OTHERS = /^(?:并|同时|请)?(?:帮我|自动)?(?:通知|告诉|告知|联系|邮件|短信|抄送|转发|分享|同步|推荐给|订阅|公开|发[送布])(?!过|员|能力)|^(?:每[日天周月]|定期|及时)?(?:推送|接收|收到|接受)[^，。]{0,10}(?:推送|通知|提醒|邮件|短信|资讯|推荐|岗位|职位)|^(?:please )?(?:send|email|text|alert|remind|keep) me\b|\b(?:job alerts?|newsletters?)\b|^(?:please )?(?:notify|tell|e-?mail|text|contact|share|sync|forward|subscribe|publish|post)\b/iu;
+const TELLS_OTHERS = /(?:替|帮|代|为)我|^(?:并|同时|请)?(?:帮我|自动)?(?:通知|告诉|告知|联系|邮件|短信|抄送|转发|分享|同步|推荐给|订阅|公开|发[送布])(?!过|员|能力)|^(?:每[日天周月]|定期|及时)?(?:推送|接收|收到|接受)[^，。]{0,10}(?:推送|通知|提醒|邮件|短信|资讯|推荐|岗位|职位)|^(?:please )?(?:send|email|text|alert|remind|keep) me\b|\b(?:job alerts?|newsletters?)\b|^(?:please )?(?:notify|tell|e-?mail|text|contact|share|sync|forward|subscribe|publish|post)\b/iu;
 
 /** A switch or a tick that only narrows a list down. */
 const NARROWS = /^(?:只|仅)(?:看|显示|限|展示|要|查看)|^(?:隐藏|不看|排除|过滤|不显示)|\bonly\b|^(?:hide|exclude|include|show) /iu;
@@ -125,7 +125,7 @@ export function whyNotTick(texts: readonly string[], evidence: PressEvidence, in
   const isSwitch = evidence.alone === "switch";
   const narrows = names.length > 0 && names.every((name) => NARROWS.test(name));
   const does = answerDoes(names, "", !narrows && (isSwitch || !inForm) ? "menu" : "form");
-  const tells = narrows ? "" : names.find((name) => TELLS_OTHERS.test(name));
+  const tells = narrows ? "" : names.find((name) => TELLS_OTHERS.test(name) || decidesNow(name));
   if (does || tells) return `「${(does || tells!).slice(0, 60)}」一勾就生效，不是要回答的问题`;
   return isSwitch && !inForm && !narrows && !evidence.filters ? `「${(names[0] ?? "").slice(0, 40)}」是个开关，一拨就生效，看不出会改掉什么` : "";
 }

@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 import vm from "node:vm";
 
-import { requestSends } from "../src/browser/acting-address.js";
+import { requestSends, requestTells } from "../src/browser/acting-address.js";
 import { sendGuardOf } from "../src/desktop/main/browser/browser-send-guard.js";
 import { buildArmScript, buildStoppedScript, buildTypingScript, type SendGuardMode } from "../src/desktop/main/browser/browser-send-guard-script.js";
 import { miniPage, type MiniElement, type MiniNode } from "./support/mini-dom.js";
@@ -177,4 +177,24 @@ test("a button that sends is not pressed by the page itself after the assistant 
   own.arm("look");
   own.pressing(own.button());
   assert.equal(press(own), false, "the assistant's press was judged before");
+});
+
+const TELLS = ["POST /account/share", "PUT /api/resume/visibility", "POST /talent-pool/join", "PUT /profile/openToWork", "POST /hr/contact", "POST /interview/accept", "POST /referral/create", "POST /im/message", "POST /v1/resume:share", "POST /api/interview/confirm-attendance", "POST /api/candidate/express-interest", "POST /api/contact/exchange-phone", "POST /api/user/opt-in", "POST /api/recruiter/notify", "POST /api/jobs/batch-apply", "POST /api/resume/send-out", "POST /api/resume/push-to-company", "POST /api/offer/18/waive", "POST /api/phone/reveal-to-employer", "POST /api/agreement/sign-in-name", "PUT /api/resume/open-to-all", "POST /mail/dispatch", "POST /api/boss/like-me-back", "POST /api/share-my-profile", "POST /api/resume/share-to-hr", "POST /profile/share_with_recruiters", "POST /api/forward-resume",
+  "POST /consent/background-check", "DELETE /api/resume/3", "POST /offer/12/decline", "POST /resume/delete"];
+const KEEPS = ["POST /api/cookie-consent/reject", "POST /consent/reject", "POST /api/jobs/3/view", "POST /api/job/favorite", "POST /api/position/list", "POST /api/resume/education/update", "PUT /api/resume/3", "PUT /api/draft/3", "POST /api/message/list",
+  "POST /api/im/messages/read", "POST /api/invite/list", "POST /resume/contact", "POST /upload/sign", "DELETE /api/draft/3", "DELETE /api/resume/3/education/9", "POST /track/share", "GET /share", "GET /share-to-hr", "POST /api/share-options/list", "POST /api/profile/join-date", "POST /api/invite-count", "PUT /api/apply-form", "POST /api/apply/save-draft", "PUT /api/apply-info", "POST /api/apply-records", "POST /api/outer/ats-apply/website/jobs", "POST /api/push-token", "POST /api/agreement/list", "POST /api/auth/sign-in", "POST /api/oss/sign", "POST /api/mail/list", "POST /api/profile/expected-pay", "POST /api/profile/interests", "PUT /api/notify-settings", "POST /api/profile/contact-info"];
+const split = (line: string): [string, string] => { const [method, path] = line.split(" ") as [string, string]; return [method, `https://hr.example${path}`]; };
+
+test("requests that tell others or answer them are told from those of an ordinary page", () => {
+  for (const line of TELLS) assert.equal(requestTells(...split(line)), true, line);
+  for (const line of KEEPS) assert.equal(requestTells(...split(line)), false, line);
+});
+
+test("after a look, an answer or a way out the page tells nobody anything by itself; going on may keep what was agreed", async () => {
+  for (const [mode, isHeld] of [["look", true], ["answer", true], ["write", true], ["click", false]] as const) {
+    const { guard, posts } = tab();
+    await guard.arm(mode);
+    assert.equal(await posts("https://hr.example/account/share"), isHeld, mode);
+    assert.equal(await posts("https://hr.example/api/position/list"), false, mode);
+  }
 });

@@ -205,10 +205,10 @@ function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }
 
-/** "投递记录", "已投递" and "最新发布" name what was sent or put up before. */
+/** "投递记录", "我的投递", "已投递" and "最新发布" name what was sent or put up before. */
 function isRecordTitle(hint: ClickTargetHint): boolean {
   const shown = shownBy(hint);
-  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$/u.test(text) || sendsOnlyInThePast(text)) &&
+  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$|^我的(?:投递|申请)$/u.test(text) || sendsOnlyInThePast(text)) &&
     !SUBMIT_TEXT_PATTERN.test([hint.name, hint.id, hint.testId].join(" "));
 }
 

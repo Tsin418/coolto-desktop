@@ -15,12 +15,12 @@ const contentsOf = (page: ReturnType<typeof miniPage>) => ({ executeJavaScript: 
 const says = (element: MiniElement, text: string) => { element.childNodes.splice(0, element.childNodes.length, text); };
 
 function buttonPage(onHover?: (button: MiniElement) => void) {
-  const pressed: string[] = [];
+  const pressed: string[] = [], downs: string[] = [];
   const page = miniPage({ ...el("button", { type: "button", "data-fill-id": "b" }, "展开更多"), on: {
-    click: (_event, button) => pressed.push(button.innerText), ...(onHover ? { mouseover: (_event, button) => onHover(button) } : {}),
+    click: (_event, button) => pressed.push(button.innerText), pointerdown: () => downs.push("down"), ...(onHover ? { mouseover: (_event, button) => onHover(button) } : {}),
   } });
   const press = (seen: string) => page.run<{ ok: boolean; reason?: string }>(buildClickScript("b", "click", [], seen));
-  return { page, pressed, press, button: page.document.querySelector("button")!, look: async () => (await readClickTargetHint(contentsOf(page), "b"))!.seen! };
+  return { page, pressed, downs, press, button: page.document.querySelector("button")!, look: async () => (await readClickTargetHint(contentsOf(page), "b"))!.seen! };
 }
 
 test("a button that says something else by now is not pressed", async () => {
@@ -35,9 +35,9 @@ test("a button that says something else by now is not pressed", async () => {
 });
 
 test("nor one that changes as soon as the mouse is on it", async () => {
-  const { pressed, press, look } = buttonPage((button) => says(button, "立即投递"));
+  const { pressed, downs, press, look } = buttonPage((button) => says(button, "立即投递"));
   assert.equal(press(await look()).reason, "changed");
-  assert.deepEqual(pressed, []);
+  assert.deepEqual([pressed, downs], [[], []], "some pages act on the mouse button going down");
 });
 
 test("a running number on a button is no change", async () => {

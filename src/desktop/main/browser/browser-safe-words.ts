@@ -33,27 +33,27 @@ const PERSON = [
 /** What jobs and forms are chosen and filtered by, `{ask}` below. */
 const ASK = [
   "(?:期望|意向|目标|所在|现居|工作|目前|最高)?(?:职位|岗位|职能|行业|城市|地区|区域|省份|地点|月薪|薪资|薪酬|年薪|学历|专业|学校|院校|国家)(?:类型|类别|性质|待遇|范围|要求|领域|水平|名称)?", "(?:工作|招聘|雇佣|公司|企业)(?:经验|年限|性质|类型|规模)",
-  "融资(?:阶段|情况)|经验(?:要求)?|职级|部门|技能|标签|日期|时间|年份|月份|语种|证书|性质", "(?:(?:job|work|employment|company|experience|salary|education|date) )?(?:location|department|team|category|categories|salary|level|type|range|size|industry|function|posted|date|country|city|region|state|major|degree)s?",
+  "融资(?:阶段|情况)|经验(?:要求)?|职级|部门|技能|标签|日期|时间|年份|月份|语种|证书|性质", "(?:(?:job|work|employment|company|experience|salary|education|date) )?(?:location|department|team|category|categories|salary|level|type|range|size|industry|function|posted|date|country|city|region|state|major|degree|university|college|school)s?",
 ];
 /** Something to read, `{text}` below. */
 const TEXT = [
   ...PART,
-  "(?:职位|岗位|工作|公司|企业|部门|团队|福利|薪资|招聘|面试|测评|笔试|申请|投递|填写|简历|隐私|用户|产品)?(?:描述|职责|要求|详情|介绍|信息|简介|地点|地址|流程|进度|说明|须知|指南|指引|帮助|规则|政策|声明|协议|条款|公告)",
+  "(?:职位|岗位|工作|公司|企业|部门|团队|福利|薪资|招聘|面试|测评|笔试|申请|投递|填写|简历|隐私|用户|产品)?(?:描述|职责|要求|详情|介绍|信息|简介|地点|地址|流程|进度|安排|说明|须知|指南|指引|帮助|规则|政策|声明|协议|条款|公告)",
   "(?:(?:投递|申请|应聘|沟通|预约|面试|浏览|搜索|测评|历史|操作)?记录|(?:相关|相似|类似|同类|附近|最新|推荐|更多|全部|其他|热门|在招|所有)?(?:职位|岗位|职缺|公司|城市)|(?:职位|岗位|搜索)?(?:列表|结果)|(?:填写|参考|优秀|回答|简历)?(?:示例|样例|范例|模板|范文)|(?:公司|企业|雇主)?(?:主页|官网|网站|相册|动态|评价)|图片|大图|照片|地图|常见问题|问题|评论|历史|状态|日志|筛选条件|筛选项?|条件|正文|原文|全文|文字|文本|字段)",
-  "(?:job |role |company |team |full |application |original |my |your )?(?:descriptions?|details?|info(?:rmation)?|requirements?|responsibilit(?:y|ies)|qualifications|benefits|overview|status|history|instructions|guide(?:lines)?|examples?|help|faqs?|terms|(?:privacy )?(?:policy|notice))",
+  "(?:job |role |company |team |full |application |original |my |your )?(?:descriptions?|details?|info(?:rmation)?|requirements?|responsibilit(?:y|ies)|qualifications|benefits|perks|overview|status|history|instructions|guide(?:lines)?|examples?|help|faqs?|terms|(?:privacy )?(?:policy|notice))",
   "(?:(?:similar|related|open|other|recommended|all|current|career) )?(?:jobs?|roles?|positions?|openings?|opportunit(?:y|ies)|vacanc(?:y|ies)|teams?|departments?|results?|options?|filters?|locations?|cities|companies|photos?|images?|map|text|content|list|questions?|answers?|comments?|resume|cv|template|steps)",
-  "(?:开始|结束|截止|出生|毕业|入学|入职|离职|到岗|面试|笔试|发布|更新)(?:时间|日期|地点)|(?:申请|投递|报名|预约|举报|签约|应聘|认证)(?:记录|须知|说明|指南|规则|流程|进度|状态|历史|要求|条件|主体)|我的(?:投递|申请|简历|收藏|信息|资料)|(?:屏蔽词|账号|隐私|语言|通知|简历)设置",
-  "(?:start|end|graduation|birth|interview) date|(?:my|your) (?:experience|information|applications|jobs|documents|profile)|application questions|saved jobs|privacy notice|account settings",
+  "(?:开始|结束|截止|出生|毕业|入学|入职|离职|到岗|面试|笔试|发布|更新)(?:时间|日期|地点)|(?:申请|投递|报名|预约|举报|签约|应聘|认证)(?:记录|须知|说明|指南|规则|流程|进度|状态|历史|要求|条件|主体)|我的(?:投递|申请|简历|收藏|信息|资料)|(?:收藏|关注|浏览过|看过|投递过|申请过|沟通过|感兴趣)的(?:职位|岗位|公司|企业)|(?:屏蔽词|账号|隐私|语言|通知|简历)设置",
+  "(?:start|end|graduation|birth|interview) date|(?:my|your) (?:experience|information|applications|jobs|documents|profile)|application questions|saved jobs|privacy notice|account settings|(?:life|working|careers) (?:at|in) [a-z0-9]+(?: [a-z0-9]+)?",
   "(?:求人|募集要項|仕事内容|会社|一覧|結果|条件|写真|地図)(?:情報|概要|詳細)?", "(?:채용|공고|기업|회사|직무|목록|결과|조건|사진|지도)(?: ?(?:정보|내용|상세))?",
 ];
-const ALL = "(?:全部|更多|所有|完整|剩余|其他|其余|这些|该|此|本|当前|相关|详细|的)*";
+const ALL = "(?:(?:该|此|本|这家?)(?:公司|企业|部门|团队)|全部|更多|所有|完整|剩余|其他|其余|这些|该|此|本|当前|相关|详细|的)*";
 const ALL_EN = "(?: (?:the|this|my|your|our|all|more|less|fewer|full|other|remaining|these|complete))*";
 const ONE = "(?:另?一[段条个项份组行所门张]|新的?)*";
 const ONE_EN = "(?: (?:an?|the|this|my|your|another|new|more|one|other))*";
 
 const WORDS: Record<SafeWords, readonly string[]> = {
   look: [
-    `(?:点击|点此)?(?:展开|收起|折叠|查看|检视|浏览|阅读|了解|预览|放大|再看)${ALL}(?:{text})?`, `(?:请)?(?:选择|切换|更换)(?:您|你|我)?的?{ask}`, "开始填写(?:申请表|表单|问卷|{part})?",
+    `(?:展开|收起|折叠|查看|检视|浏览|阅读|了解|预览|放大|再看)${ALL}(?:{text}){0,2}`, `(?:请)?(?:选择|切换|更换)(?:您|你|我)?的?{ask}`, "开始填写(?:申请表|表单|问卷|{part})?",
     "(?:查看|浏览)? ?(?:ta|他|她|hr|招聘者|该公司|公司)? ?(?:正在|最新|最近)?(?:在招|招聘|发布)的?(?:全部|所有|其他|更多)*(?:职位|岗位)", "换一[批换组]|换个推荐",
     "(?:播放|暂停|继续播放|重新播放|重播)(?:公司|职位|岗位|团队)?(?:介绍|宣传)?(?:视频|音频|录音|动画|片)?|(?:play|pause|replay|mute|unmute)(?: (?:the )?(?:video|audio|clip|recording))?", "(?:切换)?语言|(?:简体|繁体)?中文|英文|english(?: \\([a-z]{2,3})?|language|日本语|한국어|français|deutsch|español", `(?:显示|隐藏|打开|切换)${ALL}(?:更多|全部|筛选|目录|菜单|地图|大图|详情|说明|内容|文字|选项|描述|列表|{text})`, "(?:显示|隐藏)全部",
     "(?:收起|展开|显示|隐藏|打开|关闭|切换)(?:侧边?栏|导航栏?|面板|目录|菜单|筛选栏?|工具栏)", "关于(?:我们|{text})", "about(?: (?:the|this|our|us|company|team|role|job|position))+",
@@ -88,7 +88,7 @@ const WORDS: Record<SafeWords, readonly string[]> = {
     "(?:到|至)今|到现在|present|until now", "(?:{part}(?:を)?)?(?:追加|編集|修正|変更)(?:する)?", "(?:{part} ?)?(?:추가|편집|수정)(?:하기)?",
   ],
   save: [
-    "(?:保存|储存|暂存)(?:草稿|修改|更改|编辑|进度|本[段页条]|[该此]段|{part})?", "(?:保存|储存|存)[为成]?草稿", "先保存|保存一下", "(?:保存|暂存)并(?:关闭|返回|预览|退出|继续(?:添加|新增)|再?(?:添加|新增))(?:[下另]?一?[段条个项])?",
+    "(?:保存|储存|暂存)(?:草稿|修改|更改|编辑|进度|(?:本|此|该|这)一?(?:段|页|条|节|项|部分|模块)|{part})?", "(?:保存|储存|存)[为成]?草稿", "先保存|保存一下", "(?:保存|暂存)并(?:关闭|返回|预览|退出|继续(?:添加|新增)|再?(?:添加|新增))(?:[下另]?一?[段条个项])?",
     "save(?: (?:as )?(?:a |my )?drafts?| changes| progress| (?:this |my )?(?:section|entry|{part})| for later)?", "save (?:and|&) (?:close|return|preview|exit|finish later|add (?:another|more|new)(?: one)?)",
     "(?:下書き(?:を|として)?)?(?:一時)?保存(?:する)?", "(?:임시 ?)?저장(?:하기)?",
   ],
@@ -105,7 +105,7 @@ const WORDS: Record<SafeWords, readonly string[]> = {
   ],
   skip: ["(?:先)?跳过(?:此步|这一?步|本步|该步)?", "skip(?: (?:for now|this(?: step)?|step))?", "スキップ(?:する)?", "건너뛰기"],
   name: ["{part}", "{text}", "{ask}"],
-  state: ["已(?:投递|申请|提交|查看|读|沟通|面试|录用|拒绝|结束|关闭|完成|处理|收藏)|被查看|未读|(?:待|未)(?:投递|沟通|面试|处理|查看|回复)|(?:沟通|面试|进行|筛选|审核|处理)中|不合适|初筛|笔试|面试|录用|有效|无效", "applied|in (?:review|progress)|interview(?:ing|s)?|archived|rejected|offers?|active|inactive|closed|draft|unread|submitted"],
+  state: ["已(?:投递|申请|提交|查看|读|沟通|面试|录用|拒绝|结束|关闭|完成|处理|收藏)|被查看|未读|(?:待|未)(?:投递|沟通|面试|处理|查看|回复)|(?:沟通|面试|进行|筛选|审核|处理)中|不合适|初筛|笔试|面试|录用|有效|无效|(?:收到的?|面试|笔试|沟通)邀请|沟通过", "applied|in (?:review|progress)|interview(?:ing|s)?|archived|rejected|offers?|active|inactive|closed|draft|unread|submitted"],
   again: ["重试|再试一次|重新加载|点击重试", "retry|try again|reload"],
   refuse: ["(?:全部|一律|都)?拒绝(?:所有|全部)?(?:非必[要需]的?)?(?: ?cookies?)?", "(?:仅|只)(?:接受|允许|使用|保留)?必[要需]的?(?: ?cookies?)?", "(?:reject|decline|refuse|deny)(?: (?:all|optional|non-essential|additional|non-necessary))?(?: cookies)?", "(?:accept |allow |use )?(?:only )?(?:necessary|essential|required)(?: cookies)?(?: only)?"],
 };
@@ -117,6 +117,8 @@ const PATTERNS = (Object.entries(WORDS) as Array<[SafeWords, readonly string[]]>
   kind, pattern: new RegExp(`^${readableText(oneOf(list).replace(/\{(part|person|text|ask)\}/gu, (_all, name: string) => FILLED[name]!))}$`, "iu"),
 }));
 
+/** Says how to press, and not what for. */
+const POINTS_THERE = /^请?(?:点击|点此|点这里|点我|轻触)(?=\p{Script=Han}{2})|^(?:click|tap)(?: here)? to (?=\p{L})/iu;
 const COUNT = /[(（[]\s*\d+\s*(?:[/／]\s*\d+)?\+?\s*[)）\]]/gu;
 const NUMBER = /\s*\d+\+?\s*(?:个|条|项|份|段|家|位|件|개|건)?/gu;
 
@@ -129,6 +131,10 @@ const PEOPLE = new RegExp(readableText(oneOf(PERSON)), "iu");
 /** "添加联系方式": a person or a way to reach one. */
 export function saysPerson(text: string): boolean { return PEOPLE.test(text); }
 
+const FORM_PART = new RegExp(`^${readableText(oneOf(PART))}$`, "iu");
+/** "个人信息", "Work experience": a part of an application form. */
+export function isFormPart(text: string): boolean { return FORM_PART.test(bareWords(text)); }
+
 const ASKS_FOR = new RegExp(`^(?:(?:请)?(?:选择|切换|更换|设置|编辑|修改|添加)(?:您|你|我)?的?[^，。]{0,4}|(?:please )?(?:select|choose|pick|edit|set) (?:(?:an?|the|your|one|desired|current|preferred) )*)?${readableText(oneOf([...ASK, ...PART]))}$`, "iu");
 /** What is picked there is told to others, or is the application itself. */
 const NOT_ASKED = /面试|笔试|通话|沟通|招呼|简历|履历|附件|作品|录用|offer|投|\b(?:interview|call|resume|cv|attachment|portfolio)\b/iu;
@@ -139,7 +145,9 @@ export function asksFor(text: string): boolean { return ASKS_FOR.test(bareWords(
 export function safeWordsOf(text: string): SafeWords[] {
   const bare = bareWords(text);
   if (!bare || bare.length > 60) return [];
+  // "点击加载更多", "查看《隐私政策》"
+  const plain = bare.replace(POINTS_THERE, "").replace(/[《》〈〉「」『』“”"]/gu, "");
   // "查看全部 128 个职位", "Show 12 more jobs"
-  const uncounted = bare.replace(NUMBER, " ").replace(/\s+/gu, " ").replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, "").trim();
-  return PATTERNS.filter(({ kind, pattern }) => pattern.test(bare) || (kind === "look" && pattern.test(uncounted))).map(({ kind }) => kind);
+  const uncounted = plain.replace(NUMBER, " ").replace(/\s+/gu, " ").replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, "").trim();
+  return PATTERNS.filter(({ kind, pattern }) => pattern.test(bare) || (kind === "look" && [plain, uncounted].some((said) => pattern.test(said)))).map(({ kind }) => kind);
 }

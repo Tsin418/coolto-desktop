@@ -3,6 +3,7 @@ import type { ButtonPlace, ClickTargetHint } from "./browser-click-target.js";
 import { isArrowOnly } from "./browser-arrow-icon.js";
 import { confirmsSending, plainWords, shownBy } from "./browser-click-words.js";
 import { goOnWord, turnsSomethingElse } from "./browser-go-on-words.js";
+import { isFormPart } from "./browser-safe-words.js";
 import { HEADING, NEAR, WINDOW } from "./browser-step-script.js";
 
 const OWN_COUNT = /(?<at>\d{1,2})\s*(?:[/／]|of)\s*(?<of>\d{1,2})/iu;
@@ -17,6 +18,9 @@ const PAGE_COUNTS = [
   /\bpage\s*(?<at>\d{1,2})\s*(?:of|\/)\s*(?<of>\d{1,2})\b/iu, /第\s*(?<at>\d{1,2})\s*页\D{0,6}共\s*(?<of>\d{1,2})\s*页/u,
   /(?<at>\d{1,2})\s*[/／]\s*(?<of>\d{1,2})\s*页/u,
 ];
+/** "1/4 个人信息" stands on the first of four parts. Files are counted like that as well. */
+const PART_COUNT = /^(?<at>\d{1,2})\s*[/／]\s*(?<of>\d{1,2})\s+(?<name>\p{L}.{2,24})$/u;
+const COUNTS_FILES = /附件|文件|照片|图片|证[书件照]|作品|简历|材料|\b(?:files?|photos?|images?|documents?|uploads?|resumes?|attachments?)\b/iu;
 const BAR = /^(?<kind>step|bar) (?<at>\d+)\/(?<of>\d+)(?<names>(?: > [^>]*)*)$/u;
 /** Names of what comes once the form is sent, also what the company does then. */
 const AFTERWARDS = /完成|成功|结果|已(?:提交|投递)|评估|审核|测评|复试|体检|背调|反馈|等待|通知|\b(?:done|completed?|finish(?:ed)?|success|submitted|confirmation|thanks?|thank you|received|assessment|decision|results?)\b/iu;
@@ -48,6 +52,12 @@ function countsOf(steps: readonly string[]): Array<Count & { line: string }> {
       ? [...STEP_COUNTS, ...PAGE_COUNTS] : STEP_COUNTS);
     return count ? [{ ...count, line }] : [];
   });
+  const parts = steps.flatMap((line) => {
+    const count = PART_COUNT.exec(plainWords(line))?.groups;
+    return count && isFormPart(count.name!) && !COUNTS_FILES.test(count.name!) ? [{ at: Number(count.at), of: Number(count.of), line }] : [];
+  });
+  // Several of them count what is filled in each part.
+  if (parts.length === 1 && parts[0]!.at > 0) all.push(parts[0]!);
   // Some pages read out every step as "step 4 of 5" and call one of them the current one.
   const current = all.filter(({ line, isBar }) => !isBar && /\bcurrent\b|当前|正在/iu.test(line));
   return current.length ? [...all.filter(({ isBar }) => isBar), ...current] : all;

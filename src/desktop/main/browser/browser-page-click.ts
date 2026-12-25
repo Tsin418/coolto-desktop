@@ -118,7 +118,8 @@ export class BrowserPageClick {
     };
     const picked = await this.choices.around(ctx.webContents, ctx.tabId, fillId,
       () => actOnWhatWasSeen(hint, look, ({ seen }) => performPageClick(ctx.webContents, fillId, seen)));
-    if (kind !== "answer") this.#opener = kind === "look" && shownBy(readableHint(hint)).some(asksFor) ? { tabId: ctx.tabId, fillId } : null;
+    if (hint.evidence?.part === "field" || kind === "look" && shownBy(readableHint(hint)).some(asksFor)) this.#opener = { tabId: ctx.tabId, fillId };
+    else if (kind !== "answer") this.#opener = null;
     if (kind === "go-on") await nextPageShown(ctx.webContents);
     else if (mode !== "click") await delay(ANSWERS_MS);
     if (picked) this.fillLog.record(picked.fillId, picked.meta, ctx.tabId, urlOf(ctx.webContents));
