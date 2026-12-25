@@ -33,7 +33,7 @@ const PERSON = [
 /** What jobs and forms are chosen and filtered by, `{ask}` below. */
 const ASK = [
   "(?:期望|意向|目标|所在|现居|工作|目前|最高)?(?:职位|岗位|职能|行业|城市|地区|区域|省份|地点|月薪|薪资|薪酬|年薪|学历|专业|学校|院校|国家)(?:类型|类别|性质|待遇|范围|要求|领域|水平|名称)?", "(?:工作|招聘|雇佣|公司|企业)(?:经验|年限|性质|类型|规模)",
-  "融资(?:阶段|情况)|经验(?:要求)?|职级|部门|技能|标签|日期|时间|年份|月份|语种|证书|性质", "(?:(?:job|work|employment|company|experience|salary|education|date) )?(?:location|department|team|category|categories|salary|level|type|range|size|industry|function|posted|date|country|city|region|state|major|degree)s?",
+  "融资(?:阶段|情况)|经验(?:要求)?|职级|部门|技能|标签|日期|时间|年份|月份|语种|证书|性质", "(?:(?:job|work|employment|company|experience|salary|education|date) )?(?:location|department|team|category|categories|salary|level|type|range|size|industry|function|posted|date|country|city|region|state|major|degree|university|college|school)s?",
 ];
 /** Something to read, `{text}` below. */
 const TEXT = [

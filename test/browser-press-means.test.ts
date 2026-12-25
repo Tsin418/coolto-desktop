@@ -38,10 +38,10 @@ test("a card, a filter, a tab and a page number are held to the words around the
 });
 
 test("a way out is one unless the page says what it gives up", () => {
-  for (const [text, beside] of [["关闭", "关闭后默认接受该时间"], ["返回", "返回即放弃本次 Offer"], ["返回上一页", "离开本页即代表放弃该面试时段"], ["关闭", "退出后视为拒绝本次邀约"], ["取消", "取消后名额将释放给其他候选人"]] as const) {
+  for (const [text, beside] of [["关闭", "关闭后默认接受该时间"], ["返回", "返回即放弃本次 Offer"], ["返回上一页", "离开本页即代表放弃该面试时段"], ["关闭", "退出后视为拒绝本次邀约"], ["返回", "离开后未保存的内容会丢失"], ["取消", "取消后名额将释放给其他候选人"]] as const) {
     assert.equal(pressed(text, { beside, evidence: { closes: true } }), null, beside);
   }
-  for (const [text, beside] of [["关闭", "关闭后可在“我的投递”中查看"], ["取消", "取消后可重新投递"], ["返回", "返回后已填写的内容不会丢失，提交前可随时修改"], ["返回", "点击“投递”即表示同意隐私政策"], ["关闭", "取消预约后名额将释放"], ["返回", "离开后未保存的内容会丢失"]] as const) {
+  for (const [text, beside] of [["关闭", "关闭后可在“我的投递”中查看"], ["取消", "取消后可重新投递"], ["返回", "返回后已填写的内容不会丢失，提交前可随时修改"], ["返回", "点击“投递”即表示同意隐私政策"], ["关闭", "取消预约后名额将释放"], ["返回", "返回后已填内容不会丢失"]] as const) {
     assert.equal(pressed(text, { beside, evidence: { closes: true } }), "undo", beside);
   }
 });
@@ -59,6 +59,18 @@ test("among the questions of a form, a consent beside them is not said of every 
   const answer = (more: More) => pressed("本科", { ...shape("choice", "勾选即表示您同意《隐私协议》", { asked: "最高学历", sends: true }), role: "option", around: FORM, ...more });
   assert.equal(answer({}), "answer");
   assert.equal(answer({ evidence: { part: "choice", asked: "最高学历", sends: true, over: "选择后将自动投递" } }), null, "but what stands over the answers is");
+});
+
+test("what a press does by the words of the page has to be known as harmless, not only free of known harm", () => {
+  for (const [text, more] of [
+    ["保存", plain("名片一经保存，HR 搜索时就能看到")], ["查看", plain("查看后视为已签收")], ["View details", plain("Opening the document counts as acceptance.")], ["确定", { ...plain("确定即开通该地区的职位短信提醒，每条 0.1 元"), evidence: { title: "选择城市", picks: true } }],
+    ["后端开发工程师", card("Opening a role sends your profile to the employer.")], ["保存", plain("保存后将生成新的订单")], ["展开全部", plain("展开后计时开始")], ["Save", plain("Once you save, the timer starts.")], ["Save", plain("Saving locks this section.")],
+    ["北京", shape("filter", "选择后立即生效且计入次数")], ["上传简历", plain("上传后将替换企业收到的版本")],
+  ] as Array<[string, More]>) assert.equal(pressed(text, more), null, more.beside);
+  for (const [text, more] of [
+    ["保存", plain("保存后将自动刷新列表")], ["查看", plain("查看后可下载")], ["View details", plain("Opening the document may take a moment. Viewing it shows the full text.")], ["后端开发工程师", card("Clicking a job title opens its details.")], ["Save", plain("Once you save, you can still edit this section.")],
+    ["Save", plain("Read about what you will do here")], ["展开全部", plain("负责产品上线后的数据分析，阅读需求文档，会与多个团队协作")], ["保存", plain("请仔细核对，修改后请重新上传成绩单")], ["上传简历", plain("上传后，系统将识别并填入教育经历")], ["搜索", plain("搜索结果会按时间排序")], ["北京", shape("filter", "选择后将显示该城市的职位")],
+  ] as Array<[string, More]>) assert.notEqual(pressed(text, more), null, `${text}: ${more.beside}`);
 });
 
 test("the user is told which words of the page held it back", () => {

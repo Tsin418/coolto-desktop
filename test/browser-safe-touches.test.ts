@@ -26,7 +26,7 @@ test("other names of parts, lists and questions are looked at", () => {
 
 test("one of a list in a window is chosen when the window asks for a fact", () => {
   const pick = (text: string, asked: string, more: More = {}) => pressed(text, { tagName: "LI", type: null, typeAttribute: null, ...more, evidence: { part: "pick", asked, title: asked, mates: [text, "其他"] } });
-  for (const [text, title] of [["成都", "选择城市"], ["后端开发", "选择职位类别"], ["浙江大学", "选择学校"], ["本科", "请选择学历"], ["游戏", "请选择期望行业"], ["20-30K", "期望薪资"], ["Berlin", "Select location"]] as const) assert.equal(pick(text, title), "answer", title);
+  for (const [text, title] of [["成都", "选择城市"], ["后端开发", "选择职位类别"], ["浙江大学", "选择学校"], ["本科", "请选择学历"], ["游戏", "请选择期望行业"], ["20-30K", "期望薪资"], ["Berlin", "Select location"], ["Example University", "Select your university"]] as const) assert.equal(pick(text, title), "answer", title);
   for (const [text, title] of [
     ["李女士", "选择要联系的 HR"], ["中文简历", "选择要投递的简历"], ["中文简历", "更换默认简历"], ["您好", "选择打招呼语"], ["技术部", "选择收件人"], ["周三 10:00", "选择面试时间"], ["离职", "选择求职状态"], ["Acme", "Share your profile with"],
     ["第二项", "操作"], ["立即投递", "选择城市"],

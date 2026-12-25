@@ -179,10 +179,10 @@ test("a button that sends is not pressed by the page itself after the assistant 
   assert.equal(press(own), false, "the assistant's press was judged before");
 });
 
-const TELLS = ["POST /account/share", "PUT /api/resume/visibility", "POST /talent-pool/join", "PUT /profile/openToWork", "POST /hr/contact", "POST /interview/accept", "POST /referral/create", "POST /im/message", "POST /v1/resume:share", "POST /api/resume/share-to-hr", "POST /profile/share_with_recruiters", "POST /api/forward-resume",
+const TELLS = ["POST /account/share", "PUT /api/resume/visibility", "POST /talent-pool/join", "PUT /profile/openToWork", "POST /hr/contact", "POST /interview/accept", "POST /referral/create", "POST /im/message", "POST /v1/resume:share", "POST /api/interview/confirm-attendance", "POST /api/candidate/express-interest", "POST /api/contact/exchange-phone", "POST /api/user/opt-in", "POST /api/recruiter/notify", "POST /api/share-my-profile", "POST /api/resume/share-to-hr", "POST /profile/share_with_recruiters", "POST /api/forward-resume",
   "POST /consent/background-check", "DELETE /api/resume/3", "POST /offer/12/decline", "POST /resume/delete"];
 const KEEPS = ["POST /api/cookie-consent/reject", "POST /consent/reject", "POST /api/jobs/3/view", "POST /api/job/favorite", "POST /api/position/list", "POST /api/resume/education/update", "PUT /api/resume/3", "PUT /api/draft/3", "POST /api/message/list",
-  "POST /api/im/messages/read", "POST /api/invite/list", "POST /resume/contact", "POST /upload/sign", "DELETE /api/draft/3", "DELETE /api/resume/3/education/9", "POST /track/share", "GET /share", "GET /share-to-hr", "POST /api/share-options/list", "POST /api/profile/contact-info"];
+  "POST /api/im/messages/read", "POST /api/invite/list", "POST /resume/contact", "POST /upload/sign", "DELETE /api/draft/3", "DELETE /api/resume/3/education/9", "POST /track/share", "GET /share", "GET /share-to-hr", "POST /api/share-options/list", "POST /api/profile/join-date", "POST /api/invite-count", "POST /api/profile/expected-pay", "POST /api/profile/interests", "PUT /api/notify-settings", "POST /api/profile/contact-info"];
 const split = (line: string): [string, string] => { const [method, path] = line.split(" ") as [string, string]; return [method, `https://hr.example${path}`]; };
 
 test("requests that tell others or answer them are told from those of an ordinary page", () => {
