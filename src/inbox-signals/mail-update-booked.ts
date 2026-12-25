@@ -4,6 +4,8 @@ import { resolveInstant } from "../tracker/zoned-instant.js";
 
 /** A test to book is not settled by a talk, nor the other way round. */
 const TEST_TASK = /笔试|测评|\b(?:test|assessment)\b/iu;
+/** The words of a page that booked the time, not of an employer who moves it. */
+const BOOKED = /预约(?:成功|已确认|完成)|(?:成功|已经?)预约|\bbooking (?:is |has been )?confirmed\b|\byou(?:'ve| have)? booked\b/iu;
 const LINKS = /https:\/\/[^\s<>"'，。；、（）()【】《》]+/giu;
 
 export interface Bookings {
@@ -15,6 +17,8 @@ export interface Bookings {
 export function settledBookings(input: {
   reminders: readonly Reminder[];
   interview: { current: InterviewRound | null; next: InterviewInput };
+  /** The round this one takes the place of. */
+  replaced?: InterviewRound | null | undefined;
   texts: readonly string[];
 }): Bookings {
   const { current, next } = input.interview;
@@ -30,8 +34,11 @@ export function settledBookings(input: {
   const quoted = open.filter((item) => written.has(trimmed(item.link!)));
   if (quoted.length) return { done: quoted, unsure: false };
   // A round that had its time before the task came is moved by something else than that booking.
-  const after = (task: Reminder): boolean => !current?.scheduledAt || task.createdAt > current.updatedAt;
-  return open.length === 1 && after(open[0]!) ? { done: open, unsure: false } : { done: [], unsure: true };
+  const before = current ?? input.replaced;
+  // Moving a set time settles no booking by itself: the task may well be for the round after it.
+  const booking = (task: Reminder): boolean => !before?.scheduledAt ||
+    task.createdAt > before.updatedAt && input.texts.some((text) => BOOKED.test(text));
+  return open.length === 1 && booking(open[0]!) ? { done: open, unsure: false } : { done: [], unsure: true };
 }
 
 const trimmed = (link: string): string => link.replace(/[.,!?/]+$/u, "");

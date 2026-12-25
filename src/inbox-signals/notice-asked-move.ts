@@ -30,7 +30,7 @@ const EN_ASK = /\b(?:could|can|may|would|shall|is it possible|are you able|any c
 const OWN_WISH = /我(?:能不能|能否|可不可以|可否|可以|想)|\b(?:can|could|may) I\b/iu;
 const IN_CASE = /如(?:果|需|有)|若|\b(?:if|should you|unless)\b/iu;
 /** Other things than the interview move too. */
-const OTHER = /截止|结果|反馈|入职|到岗|报到|提交|宣讲|\b(?:deadline|start date|results?|submission|onboarding)\b/iu;
+const OTHER = /截止|结果|反馈|入职|到岗|报到|提交|宣讲|到场|到达|签到|午餐|午饭|聚餐|薪[资酬]|\b(?:deadline|start date|results?|submission|onboarding|arrival|arrive|check[- ]?in|lunch|dinner|salary)\b/iu;
 const WORK = /面试|笔试|测评|面谈|[一二三四五初终群单]面|招聘|应聘|岗位|\bHR\b|\binterview\w*\b|\bassessment\b/iu;
 
 export function readAskedMove(

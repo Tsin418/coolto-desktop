@@ -102,7 +102,7 @@ export class NoticeCheckService {
       manual: { doubt: (reading.partial?.subject || offered || asked) && reading.doubt === "kind" ? "open" as const : reading.doubt ?? "kind" as const, kinds, as: typed?.as ?? manual?.as ?? kinds[0]! },
     };
     const where = { ...this.source, applications: saved, now, applicationId: target && "applicationId" in target ? target.applicationId : undefined };
-    const picked = asked ? await askedView(asked, where) : offered ? await chooseView(offered, where) : undefined;
+    const picked = asked ? await askedView(asked, { ...where, test: kinds[0] === "test" }) : offered ? await chooseView(offered, where) : undefined;
     const update = typed ? pickedUpdate(asked ? askedUpdate(asked, typed.at) : typedUpdate(reading.partial!, typed, language, offered), picked, typed.at)
       : reading.update;
     const off = rebooked && target && "applicationId" in target

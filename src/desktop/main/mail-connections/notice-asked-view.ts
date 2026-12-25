@@ -11,11 +11,11 @@ import { chooseView, MOST_OPTIONS } from "./notice-slot-view.js";
 
 export async function askedView(asked: AskedMove, input: {
   interviews: { list(applicationId?: string): Promise<InterviewRound[]> }; applications: readonly ApplicationRecord[];
-  deviceZone: string; now: number; applicationId?: string | undefined;
+  deviceZone: string; now: number; applicationId?: string | undefined; test: boolean;
 }): Promise<NoticeChooseView> {
   const { deviceZone, now, applicationId } = input;
   const open = applicationId ? (await input.interviews.list(applicationId)).filter((item) => item.status === "scheduled" &&
-    item.scheduledAt && Date.parse(item.scheduledAt) > now) : [];
+    (item.interviewType === "assessment") === input.test && item.scheduledAt && Date.parse(item.scheduledAt) > now) : [];
   const { from } = asked;
   const fitting = from.days || from.minutes ? open.filter((item) => fits(item, from, deviceZone)) : open;
   const round = fitting.length === 1 ? fitting[0] : undefined;

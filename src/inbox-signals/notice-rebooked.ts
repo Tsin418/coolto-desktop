@@ -12,7 +12,8 @@ import { readSlotOffer, type SlotOffer } from "./notice-slots.js";
 import { simplified } from "./simplified-text.js";
 
 /** What the message says of the interview that is off: `days`, and `times` as `YYYY-MM-DDTHH:mm`. */
-export interface CalledOffWords { days: string[]; times: string[]; roundNumber?: number }
+/** `test`: whether a test or a talk is off, so that one is never called off for the other. */
+export interface CalledOffWords { days: string[]; times: string[]; roundNumber?: number; test: boolean }
 
 export interface Rebooking {
   old: CalledOffWords;
@@ -27,6 +28,8 @@ const ENDS = /[。！？!?；;\n.]\s*$/u;
 const CONDITION = /如(?!下|期|约|上|此)|若|万一|\b(?:if|should you|unless|in case)\b/iu;
 /** Words of what comes instead; without one, the other times of the message are about something else. */
 const INSTEAD = /重新|新的?(?:面试)?(?:时间|安排|场次)|另行?(?:安排|预约)|另约|改|预约|选|\bnew\b|\bre-?(?:schedul|book|arrang)\w*|\banother\b|\binstead\b|\b(?:book|pick|choose|slots?)\b/iu;
+const TEST = /笔试|测评|机考|\b(?:assessment|(?:online|coding|written) test)\b/iu;
+const TALK = /面试(?!官)|面谈|[一二三四终初]面|\binterview(?!er)/iu;
 const OF_OLD = /^\s*[（(]?\s*(?:原|originally\b|previously\b|was\b)/iu;
 
 export function readRebooking(
@@ -55,7 +58,8 @@ export function readRebooking(
   if (!INSTEAD.test(simplified(rest))) return null;
   // The rest still has to say what it is about and, in a bracket at its head, who writes.
   const head = /^\s*【[^】\n]{1,30}】/u.exec(chat.text)?.[0] ?? "";
-  const about = /\p{Script=Han}/u.test(rest) ? "面试通知" : "Interview notice";
+  const test = TEST.test(simplified(quote)) && !TALK.test(simplified(quote));
+  const about = /\p{Script=Han}/u.test(rest) ? test ? "笔试通知" : "面试通知" : test ? "Assessment notice" : "Interview notice";
   const text = `${rest.startsWith(head) ? "" : head}${about}\n${rest}`;
   const reading = readNotice(text, input);
   const change = reading.update?.change;
@@ -69,6 +73,7 @@ export function readRebooking(
     days: [...new Set(times.flatMap((item) => item.days))],
     times: [...new Set(times.flatMap((item) => item.minutes ? wallTimes(item) : []))],
     ...rounds.length === 1 ? { roundNumber: rounds[0]! } : {},
+    test,
   };
   // The same time again is no new one.
   if (timed && old.times.includes(reading.update!.interview!.startsAt!)) return null;

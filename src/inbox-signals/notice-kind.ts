@@ -72,6 +72,10 @@ const SCREENING = /(?:简历|材料|申请).{0,8}(?:正在|进入|已进入|处�
 
 /** "…，如有疑问请联系HR" behind the news makes no condition of it, and "如需改期" there no change. */
 const HELP = /[，,]\s*(?:如|若)(?:果)?[您你]?[^，,]{0,24}(?:问题|疑问|疑义|不便|改期|改约|取消|调整|变动|冲突|帮助|咨询|特殊情况|不能|无法)[^，,]*[，,]?[^，,]*(?:联系|联络|致电|来电|咨询|回复|告知|沟通|拨打|点击|登录|访问|前往|操作|办理)[^，,]*$/u;
+/** "…取消，后续如有安排再联系您": the news stands; only what may come later is open. */
+const LATER_WORD = /[，,]\s*(?:后续|之后|届时)?(?:如|若)(?:果)?有[^，,]{0,12}(?:安排|进展|消息|机会)[^，,]*(?:联系|通知|告知)[^，,]*$/u;
+/** "取消线上形式" or "取消…时间不变" drops a way of holding it, not the interview. */
+const STILL_ON = /取消(?:了)?(?:原定的?)?(?:线上|线下|视频|现场|电话)(?:面试)?的?(?:形式|方式|环节)|时间(?:保持|仍然?)?不变/u;
 /** "…，请回复是否参加": the time stands, only the answer is open. "是否方便" asks about the time itself. */
 const RSVP = /[，,]\s*(?:请|烦请|麻烦|收到后?请?|需)(?![^，,]*(?:时间|方便))[^，,]{0,80}(?:回复|告知|确认|反馈)[^，,]{0,8}是否(?:能够?|可以|会)?(?:按时|准时|如期)?(?:参加|出席|到场|参与)[^，,]*$/u;
 /** "请在12月27日前确认，否则视为放弃" makes no condition of what was said before it. */
@@ -83,7 +87,7 @@ export interface NoticeSentence { text: string; plain: string; condition: boolea
 export function noticeSentences(text: string): NoticeSentence[] {
   return text.split(/[。！？!?；;\n]+|\.(?=\s)/u).map((item) => item.trim()).filter(Boolean)
     .map((item) => {
-      const whole = simplified(item).replace(OTHERWISE, "").replace(HELP, "").replace(RSVP, "");
+      const whole = simplified(item).replace(OTHERWISE, "").replace(HELP, "").replace(LATER_WORD, "").replace(RSVP, "");
       const plain = blankHowTo(whole);
       return { text: item, plain, condition: CONDITION.test(whole), past: PAST.test(plain) };
     });
@@ -141,7 +145,7 @@ const UNANSWERED = /(?:未|没有?|不)(?:及时|按时|能)?(?:回复|确认|�
 
 /** Whether a sentence says that an interview or a test is off. */
 export function cancels(sentence: string): boolean {
-  return !(UNANSWERED.test(sentence) && !/已(?:经|被|自动)*取消/u.test(sentence)) && CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
+  return !STILL_ON.test(sentence) && !(UNANSWERED.test(sentence) && !/已(?:经|被|自动)*取消/u.test(sentence)) && CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
 }
 
 const TYPES: readonly [InterviewType, RegExp][] = [

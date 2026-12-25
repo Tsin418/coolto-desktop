@@ -23,7 +23,7 @@ export function callOffChoice(
   input: { deviceZone: string; now: number; chosen?: string | undefined },
 ): CallOff | null {
   const { deviceZone, now, chosen } = input;
-  const open = rounds.filter((round) => round.status === "scheduled" &&
+  const open = rounds.filter((round) => round.status === "scheduled" && (round.interviewType === "assessment") === old.test &&
     (!round.scheduledAt || Date.parse(round.scheduledAt) + OVER_AFTER > now));
   if (open.length === 0) return null;
   const named = old.days.length > 0 || old.roundNumber !== undefined;

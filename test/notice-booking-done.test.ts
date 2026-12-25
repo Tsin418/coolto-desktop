@@ -60,7 +60,8 @@ test("moving an interview that was arranged before the task came leaves the task
   // The store stamps both with the real clock: the task is the newer one.
   const moved = "【云帆科技】原定于12月28日10:00的面试改为12月29日14:00，请知悉。";
   const first = card(await value.notices.check({ text: moved }));
-  assert.equal(first.rows["一并完成的待办"], "选面试时间", "a task newer than the round is about its new time");
+  assert.equal(first.rows["一并完成的待办"], undefined, "the employer moves it; the newer task may be for the next round");
+  assert.ok(first.warnings.some((item) => item.includes("没有替你完成")));
 });
 
 test("a test to book is not finished by an interview", async () => {
