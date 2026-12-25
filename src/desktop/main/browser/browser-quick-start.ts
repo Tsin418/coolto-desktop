@@ -1,0 +1,67 @@
+import { resolveAiProviderConfig } from "../../../ai-provider-runtime.js";
+import { worksWithoutKey } from "../../../agent/provider-address.js";
+import type { KnownFacts } from "../../../browser/known-field-values.js";
+import type { BrowserFormNotice } from "../../shared/types/browser-jobs.js";
+import { LOCAL_FILL, type BrowserFillConsent } from "./browser-fill-consent.js";
+import type { BrowserPageOperatorImpl } from "./browser-page-operator.js";
+import { quickFill } from "./browser-quick-fill.js";
+
+export type KnownFactsSource = (domain: string | undefined) => Promise<KnownFacts>;
+
+/** Whether an assistant can be asked: a key, or a server of the user's own that needs none. */
+export function modelIsConnected(): boolean {
+  const { apiKey, baseUrl } = resolveAiProviderConfig();
+  return Boolean(apiKey) || worksWithoutKey(baseUrl ?? "");
+}
+
+export interface QuickStartPorts {
+  operator(): BrowserPageOperatorImpl | undefined;
+  connected(): boolean;
+  /** Nothing could be written, and there is no assistant to go on with. */
+  tell(notice: Extract<BrowserFormNotice, "local_none">, empty: readonly string[]): void;
+}
+
+/** What is left for the chat: nothing, or its request with the ticket that carries the fill on. */
+export type QuickStarted = { chat: false } | { chat: true; ticket: string | undefined; prefilled?: number };
+
+/** Uses the click's permission for what needs no model, then ends in the review or hands the rest on. */
+export class BrowserQuickStart {
+  #facts: KnownFactsSource | undefined;
+
+  public constructor(private readonly ports: QuickStartPorts) {}
+
+  public connect(facts: KnownFactsSource): void { this.#facts = facts; }
+
+  public async start(ticket: string, about: { jdId?: string | undefined; referralCode?: string | undefined }): Promise<QuickStarted> {
+    const operator = this.ports.operator();
+    const source = this.#facts;
+    const consent: BrowserFillConsent | undefined = operator?.fillConsent;
+    if (!operator || !consent || !source || !consent.redeem(ticket, LOCAL_FILL)) return { chat: true, ticket };
+    const connected = this.ports.connected();
+    let result: Awaited<ReturnType<typeof quickFill>> | undefined;
+    try {
+      const origin = operator.activeWriteTarget()?.origin;
+      const facts = await source(origin ? new URL(origin).hostname : undefined);
+      result = await quickFill(operator, { ...facts, referralCode: about.referralCode });
+    } catch { /* A page that cannot be read is left to the assistant, which says why. */ }
+    // The user stopped, or left the form: nothing goes on by itself.
+    const over = consent.refusal() !== undefined || !operator.checkWriteAccess().ok;
+    if (!over && result && (!connected || !result.forAssistant)) {
+      if (operator.getFillLog().length) await this.#review(operator, result.empty);
+      else this.ports.tell("local_none", result.empty.map(({ label }) => label));
+      consent.runEnded(LOCAL_FILL, false, undefined, "quiet");
+      return { chat: false };
+    }
+    consent.runEnded(LOCAL_FILL, false, undefined, "quiet");
+    if (over || !connected) return { chat: false };
+    return { chat: true, ticket: consent.offerNext(about.jdId), ...(result?.filled ? { prefilled: result.filled } : {}) };
+  }
+
+  /** The review lists every field that is still empty, the required ones first. */
+  async #review(operator: BrowserPageOperatorImpl, empty: Awaited<ReturnType<typeof quickFill>>["empty"]): Promise<void> {
+    const open = await operator.readOpenFields().catch(() => []);
+    const listed = new Set(open.map(({ fillId }) => fillId));
+    operator.enterReview([...open, ...empty.filter(({ fillId, label }) => !listed.has(fillId) &&
+      !open.some((other) => other.label === label))]);
+  }
+}

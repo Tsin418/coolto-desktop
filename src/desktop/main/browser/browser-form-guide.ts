@@ -15,6 +15,8 @@ export interface FormGuidePorts {
   read(contents: WebContents, closely?: boolean): Promise<FormPageFacts>;
   /** Asks the chat to go on. `press_next`: the assistant presses it. `next_page`: the user did. */
   goOn(intent: "press_next" | "next_page", page: { title: string; url: string }): void;
+  /** No model is connected: this computer fills what it knows, and nothing else goes on. */
+  local?(): boolean;
   changed(): void;
 }
 
@@ -54,6 +56,8 @@ export class BrowserFormGuide {
     const gone = (asksForNext && (tab.awaits?.left ?? 0) >= LOOKS_UNTIL_LEFT) || (tab.notice === "other_site" && !tab.form);
     const notice = gone ? null : tab.notice ?? null;
     return { form: tab.form, notice, ...((notice && asksForNext) || notice === "ready" ? tab.next && { next: tab.next } : {}),
+      ...((notice === "ready" || notice === "local_none") && tab.left?.count ? { left: tab.left } : {}),
+      ...((notice === "ready" || notice === "local_none") && this.ports.local?.() ? { local: true } : {}),
       ...(tab.embedded ? { embedded: new URL(tab.embedded).hostname } : {}) };
   }
 
@@ -90,6 +94,15 @@ export class BrowserFormGuide {
   /** Nothing is being written any more. `more`: the next page is about to be filled, and the bar goes on saying so. */
   public settled(more: boolean): void {
     if (!more) for (const tab of this.#tabs.values()) if (tab.notice === "continuing") tab.notice = undefined;
+    this.ports.changed();
+  }
+
+  /** Nothing could be filled here, and there is no assistant; `names`: what is empty. */
+  public tell(notice: "local_none", names: readonly string[]): void {
+    const page = this.ports.page();
+    if (!page) return;
+    const tab = this.#tab(page.tabId, { url: page.contents.getURL() });
+    Object.assign(tab, { notice, left: { count: names.length, names: [...names] } });
     this.ports.changed();
   }
 
@@ -139,13 +152,13 @@ export class BrowserFormGuide {
 
   /** `waits`: something on this page is still left to the user, who may also turn the page. */
   public async reviewFinished(outcome: ReviewOutcome, waits = false): Promise<void> {
-    if (outcome.acceptedCount > 0) await this.#pageDone(true, waits);
+    if (outcome.acceptedCount > 0) await this.#pageDone(true, waits, outcome.left);
   }
 
   /** The assistant found nothing to fill in here and may not press the button to the next page. */
   public async nextLeftToUser(): Promise<void> { await this.#pageDone(false); }
 
-  async #pageDone(mayPress: boolean, waits = false): Promise<void> {
+  async #pageDone(mayPress: boolean, waits = false, left?: ReviewOutcome["left"]): Promise<void> {
     const page = this.ports.page();
     const read = page && await this.ports.read(page.contents, true).catch(() => undefined);
     if (!page || !read) return;
@@ -158,19 +171,22 @@ export class BrowserFormGuide {
     // The same page once more: it was asked for already, and is counted once.
     const again = tab.awaits !== undefined && tab.filledAt === facts.url;
     if (!mayPress && (step === "next" || again)) return;
+    tab.left = left;
     if (!again) tab.pages += 1;
     const goesOn = step === "next" || step === "next_by_hand" || step === "maybe_last";
     const button = nextButton(facts.buttons);
     Object.assign(tab, { awaits: undefined, next: undefined });
     if (goesOn && tab.pages >= MAX_FORM_PAGES) tab.notice = "limit";
-    else if (step === "next" && !waits) {
+    else if (step === "next" && !waits && !this.ports.local?.()) {
       tab.notice = "continuing";
       if (tab.pages === 1) tab.first = facts.fields.map(({ name }) => name);
       tab.filledAt = facts.url;
       this.ports.goOn("press_next", facts);
     } else {
       // The last button sends the form: do not promise a page that follows. What waits here comes first.
-      tab.notice = waits ? undefined : step === "next_by_hand" || step === "maybe_last" ? step : "ready";
+      // Without an assistant nobody presses "next" for the user.
+      tab.notice = waits ? undefined : step === "next" ? "next_by_hand"
+        : step === "next_by_hand" || step === "maybe_last" ? step : "ready";
       tab.next = button && { text: wordsOn(button), ...(button.place ? { place: button.place } : {}) };
       tab.awaits = { fields: facts.fields.map(({ name }) => name), anyForm: goesOn, left: 0 };
       if (tab.pages === 1) tab.first = tab.awaits.fields;
@@ -224,7 +240,7 @@ export class BrowserFormGuide {
     this.ports.goOn("next_page", facts);
   }
 
-  #tab(tabId: string, { url }: FormPageFacts): FormOfTab {
+  #tab(tabId: string, { url }: Pick<FormPageFacts, "url">): FormOfTab {
     const origin = originOf(url);
     const known = this.#tabs.get(tabId);
     if (known?.origin === origin) return known;

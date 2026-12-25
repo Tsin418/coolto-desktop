@@ -13,6 +13,7 @@ export interface FillConsentHost {
   lifecycle: WriteAccessLifecycle;
   /** What was written and is not checked yet. */
   unchecked(): BrowserFieldWriteRecord[];
+  review(): void;
   accessChanged(): void;
   /** Takes the permission back, with everything that belongs to it. */
   end(cause: string): void;
@@ -29,6 +30,7 @@ export function createFillConsent({ gate, lifecycle, ...host }: FillConsentHost)
       host.accessChanged();
     },
     attention: () => lifecycle.onAttention?.(),
+    review: () => host.review(),
     // With nothing written there is nothing left to keep the tab for.
     ended: (more) => {
       const over = gate.isEnded() && !gate.isReviewing() && !consent.refusal();

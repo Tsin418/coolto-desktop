@@ -34,9 +34,10 @@ export function nextBrowserPageHandoffNavigation(
   const ticket = typeof value.ticket === "string" && /^[\w-]{1,100}$/u.test(value.ticket) ? value.ticket : undefined;
   const tabId = typeof value.tabId === "string" && /^[\w-]{1,128}$/u.test(value.tabId) ? value.tabId : undefined;
   const button = intent === "pressed" ? short(value.button) : "";
+  const prefilled = Number.isSafeInteger(value.prefilled) && value.prefilled! > 0 ? value.prefilled : undefined;
   return {
     page: { title: value.title, url: value.url, ...(intent ? { intent } : {}), ...(button ? { button } : {}), ...(job ? { job } : {}),
-      ...(tabId ? { tabId } : {}), ...(ticket ? { ticket } : {}) },
+      ...(tabId ? { tabId } : {}), ...(ticket ? { ticket } : {}), ...(prefilled ? { prefilled } : {}) },
     sequence: (previous?.sequence ?? 0) + 1,
   };
 }

@@ -28,6 +28,7 @@ import { sheetOfferMessages } from "./catalog-sheet-offer.js";
 import { noticeReadingMessages } from "./catalog-notice-reading.js";
 import { applyThroughMessages } from "./catalog-apply-through.js";
 import { linkMessages } from "./catalog-links.js";
+import { quickFillMessages } from "./catalog-quick-fill.js";
 
 /** The words of the pages along the main line, one file per page. */
 export const mainlineMessages: Record<string, string> = {
@@ -61,4 +62,5 @@ export const mainlineMessages: Record<string, string> = {
   ...noticeReadingMessages,
   ...applyThroughMessages,
   ...linkMessages,
+  ...quickFillMessages,
 };

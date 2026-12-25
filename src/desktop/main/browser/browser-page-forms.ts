@@ -13,9 +13,12 @@ import { formBarView } from "./browser-form-bar.js";
 import { BrowserFormGuide } from "./browser-form-guide.js";
 import { readFormPage } from "./browser-form-page-reader.js";
 import { BrowserFormSearch } from "./browser-form-search.js";
+import { handOverForm, withWaiting, type GoesOn } from "./browser-form-hand-over.js";
 import { BrowserLeftFlow } from "./browser-left-flow.js";
 import type { PageOperationForms } from "./browser-page-operation.js";
 import type { ActiveTabContext, LeftButton } from "./browser-page-operator-ports.js";
+import type { BrowserPageOperatorImpl } from "./browser-page-operator.js";
+import { BrowserQuickStart, modelIsConnected, type KnownFactsSource } from "./browser-quick-start.js";
 import type { BrowserTabManager } from "./browser-tab-manager.js";
 
 export interface BrowserPageFormsPorts {
@@ -32,9 +35,11 @@ export interface BrowserPageFormsPorts {
   consent?(): Pick<BrowserFillConsent, "about" | "offer" | "offerNext" | "forget" | "left" | "underWay" | "writes" | "answering"> | undefined;
   /** Brings the browser window forward. */
   focus?(): void;
+  /** Writes what needs no model. */
+  operator?(): BrowserPageOperatorImpl | undefined;
+  /** Whether an assistant can be asked. */
+  connected?(): boolean;
 }
-
-interface GoesOn { ticket?: string | undefined; button?: string; /** The user has to allow it on a card. */ asks?: boolean }
 
 /** The application form on the open page: what it is about, and its way to the chat. */
 export class BrowserPageForms {
@@ -49,11 +54,14 @@ export class BrowserPageForms {
   /** Goes up when the user stops or begins anew: what was on its way to the chat then stays here. */
   #stops = 0;
   #lastView = "";
+  readonly #quick: BrowserQuickStart;
 
   public constructor(private readonly ports: BrowserPageFormsPorts) {
     const page = () => this.#webPage();
+    const connected = () => ports.connected?.() ?? modelIsConnected();
+    this.#quick = new BrowserQuickStart({ operator: () => ports.operator?.(), connected, tell: (notice, names) => this.guide.tell(notice, names) });
     this.guide = new BrowserFormGuide({
-      page, read: readFormPage, changed: () => this.#changed(),
+      page, read: readFormPage, changed: () => this.#changed(), local: () => !connected(),
       goOn: (intent) => { this.#left.wentOn(); void this.#handOver(intent); },
     });
     this.#search = new BrowserFormSearch({
@@ -109,6 +117,7 @@ export class BrowserPageForms {
   public goOnAfterPress(clicked = true): void { this.#left.goOnAfterPress(clicked); }
 
   public setJobLookup(lookup: JobOfPages): void { this.#jobOfPages = lookup; }
+  public setKnownFacts(facts: KnownFactsSource): void { this.#quick.connect(facts); }
 
   public view(): BrowserPageFormView | null {
     const active = this.ports.tabs()?.activeTab()?.id;
@@ -135,10 +144,12 @@ export class BrowserPageForms {
     const notice = this.view()?.notice;
     this.#unnamed = undefined;
     this.#isQuiet = notice === "filling" || notice === "continuing";
-    const checked = this.#clear(this.#webPage()?.tabId);
+    const tabId = this.#webPage()?.tabId;
+    const waited = tabId === undefined ? undefined : this.#left.first(tabId);
+    const checked = this.#clear(tabId);
     if (notice !== "press_by_hand") this.guide.dismiss();
-    // Without the button the page is as done as it gets.
-    else if (checked) void this.guide.reviewFinished(checked);
+    // Without the notice the page is as done as it gets, and says what still waits on it.
+    else if (checked) void this.guide.reviewFinished(withWaiting(checked, waited));
   }
 
   /** Asked for in the apply panel, right after it opened the page of the job or found its form. */
@@ -221,22 +232,12 @@ export class BrowserPageForms {
     this.ports.changed();
   }
 
-  async #handOver(intent: FormIntent, { ticket: given, button, asks = false }: GoesOn = {}): Promise<void> {
-    const [tabId, stops] = [this.#webPage()?.tabId, this.#stops];
-    const found = await this.jobOfPage();
-    if (!found || stops !== this.#stops) return;
-    const { page, job } = found;
-    const consent = this.ports.consent?.();
-    if (given) consent?.about(job?.jdId);
-    // A next page, and what follows a press on this one, is covered by the click only while it is the same job's.
-    const ticket = given ?? (intent === "fill_form" || asks ? undefined : consent?.offerNext(job?.jdId));
-    this.#isQuiet = false;
-    // With a ticket nothing waits in the main window: the user stays on the form.
-    this.ports.handOver({ ...page, intent, ...(tabId ? { tabId } : {}), ...(button ? { button } : {}), ...(ticket ? { ticket } : {}), ...(job ? { job: {
-      jdId: job.jdId, title: job.title, company: job.company, ...(job.resume ? { resumeTitle: job.resume.title } : {}),
-      ...(job.referral ? { referral: job.referral } : {}),
-    } } : {}) }, !ticket && (intent === "fill_form" || !this.ports.mayWrite()));
-    this.ports.changed();
+  async #handOver(intent: FormIntent, goesOn: GoesOn = {}): Promise<void> {
+    const stops = this.#stops;
+    await handOverForm({
+      ports: this.ports, quick: this.#quick, tabId: this.#webPage()?.tabId, jobOfPage: () => this.jobOfPage(),
+      stopped: () => stops !== this.#stops, loud: () => { this.#isQuiet = false; },
+    }, intent, goesOn);
   }
 
   #webPage(): { tabId: string; contents: WebContents } | undefined {

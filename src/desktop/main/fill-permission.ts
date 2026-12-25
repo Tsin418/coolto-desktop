@@ -26,9 +26,10 @@ export function fillPermissionOfChat(operator: BrowserPageOperator, conversation
       if (operator.fillConsent?.goOn(conversationId)) access.claim();
       heed(stop);
     },
-    ended(stopped: boolean, ticket?: string): void {
+    /** `unasked`: the answer is over and nothing of it waits for the user. */
+    ended(stopped: boolean, ticket?: string, unasked = false): void {
       release();
-      operator.fillConsent?.runEnded(conversationId, stopped, ticket);
+      operator.fillConsent?.runEnded(conversationId, stopped, ticket, unasked ? "unasked" : undefined);
     },
   };
 }

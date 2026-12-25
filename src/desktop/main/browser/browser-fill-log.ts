@@ -50,6 +50,11 @@ export class BrowserFillLog {
     if (entry) entry.record.valueAfter = shown;
   }
 
+  /** What was written is gone from the page again. */
+  public forget(fillId: string, tabId: string | null): void {
+    this.#entries = this.#entries.filter((entry) => entry.tabId !== tabId || entry.record.fillId !== fillId);
+  }
+
   public record(fillId: string, meta: BrowserFieldWriteMeta, tabId: string | null = null, url = ""): void {
     if (!LOOKS_FOR.test(meta.label)) this.#remember(fillId, tabId, pageAddress(url));
     const existing = this.#entries.find((entry) =>

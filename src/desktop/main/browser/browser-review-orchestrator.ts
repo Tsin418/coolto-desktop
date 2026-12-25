@@ -71,7 +71,7 @@ export class BrowserReviewOrchestrator {
         this.deps.emitReviewDecision(fillId, decision),
       onComplete: (outcome) => {
         this.#finish(outcome);
-        if (!stopped) this.deps.onReviewed?.(outcome);
+        if (!stopped) this.deps.onReviewed?.(withLeft(openFields, outcome));
       },
       onError: (message) => {
         this.#finish(abortedOutcome());
@@ -135,6 +135,14 @@ export class BrowserReviewOrchestrator {
   public stopOverlay(): void {
     void this.#overlay.stop("cancel");
   }
+}
+
+/** Rejected answers are the user's to give as well. */
+function withLeft(open: readonly OpenField[], outcome: ReviewOutcome): ReviewOutcome {
+  const names = open.filter(({ reason }) => !reason || reason === "missed" || reason === "decide" || reason === "kept")
+    .map(({ label }) => label.slice(0, 40));
+  const count = names.length + outcome.rejectedCount;
+  return count ? { ...outcome, left: { count, names } } : outcome;
 }
 
 /** 未经用户逐项决定就结束的审核（出错或被叫停）：不声称任何字段被接受。 */

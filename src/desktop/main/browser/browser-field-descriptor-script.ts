@@ -6,7 +6,10 @@ const DRAWN_NAME_SCRIPT = `
   const columnOf = (el) => {
     const cell = el.closest('td,[role="cell"],[role="gridcell"]');
     const table = cell && cell.closest('table,[role="table"],[role="grid"]');
-    const head = table && table.querySelector('tr,[role="row"]');
+    // A table can hold several lists, each with heads of its own.
+    let head = cell && up(cell).previousElementSibling;
+    while (head && (fieldsIn(head).length || head.children.length !== up(cell).children.length)) head = head.previousElementSibling;
+    head = head || table && table.querySelector('tr,[role="row"]');
     const heads = head && !head.contains(cell) ? Array.from(head.children) : [];
     const named = heads[Array.from(cell && cell.parentElement.children || []).indexOf(cell)];
     return named && !fieldsIn(named).length ? labelText(named.innerText) : '';

@@ -59,6 +59,8 @@ export interface FormElementSummary {
   optionCount?: number;
   /** Heading of the block, with its number when the page repeats the block. */
   section?: string;
+  /** What the page explains about the field. */
+  hint?: string;
   /** What the page itself says is wrong with the value. */
   problem?: string;
 }
@@ -153,6 +155,8 @@ export interface ReviewOutcome {
   action: "accepted" | "rejected" | "mixed";
   acceptedCount: number;
   rejectedCount: number;
+  /** What was still the user's to do when the answers were checked. */
+  left?: { count: number; names: string[] };
 }
 
 /** B4: 验证码/滑块检测特征。命中则通知 Agent 暂停并提示用户手动通过。 */
@@ -174,7 +178,7 @@ export interface BrowserFillConsentPort {
   /** Once per click: true when the ticket was good for the page as it is now. */
   redeem(ticket: string, conversationId: string): boolean;
   /** `ticket`: the one the answer was started with; it does not outlive that answer. */
-  runEnded(conversationId: string, stopped: boolean, ticket?: string): void;
+  runEnded(conversationId: string, stopped: boolean, ticket?: string, how?: "quiet" | "unasked"): void;
   /** The user stopped: nothing more is written from this moment on. */
   stop(): void;
   /** The user accepted a card of the fill this chat was in the middle of. */

@@ -21,7 +21,7 @@ export function useApplyFill(input: {
   filling?(): void;
   job(): { jdId: string; url: string } | undefined;
 }) {
-  /** No model is connected, so nothing can fill the form; said in place of starting. */
+  /** No model is connected: only what the material says will be filled in, which is said beside the button. */
   const noModel = ref(false);
   let asked: string | undefined;
   let left = false;
@@ -33,7 +33,7 @@ export function useApplyFill(input: {
   async function fill(): Promise<boolean> {
     noModel.value = !await aiReady(desktopApi);
     const job = input.job();
-    if (noModel.value || !job || left) return false;
+    if (!job || left) return false;
     asked = job.jdId;
     // A form the user has already got to is used; the job page is not opened beside it.
     const shown = await desktopApi.browser.showFormTab(job);

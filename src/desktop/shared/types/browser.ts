@@ -128,6 +128,8 @@ export interface BrowserPageHandoffView {
   job?: { jdId?: string; title: string; company: string; resumeTitle?: string; referral?: { contact: string; code: string } };
   /** The tab with the form: its next pages go to the same chat. */
   tabId?: string;
+  /** How many fields this computer has filled in already; the request says so. */
+  prefilled?: number;
   /** Lets the request that follows from the user's click write on this page, once. */
   ticket?: string;
 }

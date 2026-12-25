@@ -27,6 +27,7 @@ export function normalizeSummary(raw: RawFieldSummary): FormElementSummary {
     ...(raw.options?.length ? { options: raw.options.slice(0, 40).map((item) => String(item).slice(0, 80)) } : {}),
     ...(raw.optionCount ? { optionCount: Number(raw.optionCount) } : {}),
     ...(raw.section ? { section: String(raw.section).slice(0, 80) } : {}),
+    ...(raw.hint ? { hint: String(raw.hint).slice(0, 160) } : {}),
     ...(raw.problem && !personal ? { problem: String(raw.problem).slice(0, 160) } : {}),
   };
 }
