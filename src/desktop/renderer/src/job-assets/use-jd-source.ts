@@ -58,8 +58,11 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
       const said = translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
       // What stands beyond the limit is not listed, and the user has to know.
       if (cut) return said + cut;
-      return found.value.length < MAX_POSTINGS ? said
-        : `${said} ${translateFormat("一次最多认 {max} 个；如果不止这些，存下后把剩下的再贴一次。", { max: MAX_POSTINGS })}`;
+      if (found.value.length < MAX_POSTINGS) return said;
+      const last = formOfListed(found.value.at(-1)!);
+      return `${said} ${translateFormat("一次最多认 {max} 个，读到“{title}”为止；后面如果还有，存下这些后从它后面再贴一次。", {
+        max: MAX_POSTINGS, title: [last.title, last.company].filter(Boolean).join(" · "),
+      })}`;
     }
     return (found.value.length > 1
       ? translateFormat("这段文字里还有 {count} 个岗位，正在填写“{title}”。保存后会接着填写其他岗位。", { count: found.value.length, title })

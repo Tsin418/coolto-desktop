@@ -8,21 +8,28 @@ import type { PlannedRow, SheetProblem, SheetRecord } from "./plan.js";
 const REACHED: Record<ApplicationStatus, number> = { applied: 0, no_response: 1, screening: 2, interviewing: 3, offer: 4, rejected: 5 };
 
 /** The row that got further takes the place of `standing.row`; the later one is marked as repeated already. */
-export function mergeRepeat(standing: { row: PlannedRow }, later: PlannedRow, leftOut: readonly SheetProblem[]): void {
+export function mergeRepeat(
+  standing: { row: PlannedRow; picked: boolean }, later: PlannedRow, leftOut: readonly SheetProblem[], picked = false,
+): void {
   const earlier = standing.row;
   // A job only looked at in one row and applied for in the other is an application.
   const out = (row: PlannedRow) => row.problems.some((problem) => problem !== "duplicate_in_table" && leftOut.includes(problem));
-  const further = out(earlier) === out(later) ? isFurther(later.record, earlier.record) : out(earlier);
+  // The row whose status the user set is the one to import, whatever the other one says.
+  const further = standing.picked !== picked ? picked
+    : out(earlier) === out(later) ? isFurther(later.record, earlier.record) : out(earlier);
   const [kept, other] = further ? [later, earlier] : [earlier, later];
   // In the order of the table; an address of the other row that is none tells nothing.
   const notes = [earlier, later].flatMap((row) => row.record.note.split("\n").filter((line) => row === kept || !line.startsWith("链接：")));
-  kept.record = joined(kept.record, other.record, notes);
+  const all = joined(kept.record, other.record, notes);
+  // The row on screen shows only its own cells.
+  if (kept.gained || JSON.stringify(all) !== JSON.stringify(kept.record)) kept.gained = true;
+  kept.record = all;
   if (!further) return;
   later.problems = later.problems.filter((problem) => problem !== "duplicate_in_table");
   if (!earlier.problems.includes("duplicate_in_table")) earlier.problems.push("duplicate_in_table");
   later.chosen = !out(later);
   earlier.chosen = false;
-  standing.row = later;
+  Object.assign(standing, { row: later, picked });
 }
 
 function isFurther(later: SheetRecord, earlier: SheetRecord): boolean {

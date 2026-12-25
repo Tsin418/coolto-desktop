@@ -39,6 +39,8 @@ export interface PlannedRow {
   problems: SheetProblem[];
   savable: boolean;
   chosen: boolean;
+  /** It takes in what another row of the same job says beyond its own cells. */
+  gained?: boolean;
 }
 
 export interface KnownApplication { companyName: string; roleName: string }
@@ -65,7 +67,7 @@ export function planRows(
   for (const item of existing) added(saved, roleKey(item.roleName), companyKey(item.companyName));
   const seen = new Map<string, CompanyKey[]>();
   /** The row that stands for each job of the table. */
-  const standing: { key: string; company: CompanyKey; row: PlannedRow }[] = [];
+  const standing: { key: string; company: CompanyKey; row: PlannedRow; picked: boolean }[] = [];
   const planned: PlannedRow[] = rows.map((cells, index) => {
     const { record, problems } = planRow(cellsByField(cells, columns, options.headings), now, options.statuses?.get(index));
     const { companyName, roleName, appliedAt } = record;
@@ -92,8 +94,9 @@ export function planRows(
       savable: Boolean(companyName && roleName),
       chosen: !problems.some((problem) => LEFT_OUT.includes(problem)),
     };
-    if (repeated) mergeRepeat(repeated, row, LEFT_OUT);
-    else if (job) standing.push({ ...job, row });
+    const picked = options.statuses?.has(index) ?? false;
+    if (repeated) mergeRepeat(repeated, row, LEFT_OUT, picked);
+    else if (job) standing.push({ ...job, row, picked });
     return row;
   });
   return planned;

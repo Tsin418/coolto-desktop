@@ -96,6 +96,7 @@ const placeholder = (field: SheetColumn) => field === "company" ? translate("补
           </td>
           <td class="sheet-note">
             <span v-for="problem in row.problems" :key="problem" :class="{ blocking: problem.startsWith('missing_') }">{{ $t(PROBLEMS[problem]) }}</span>
+            <span v-if="row.gained && row.ticked" data-testid="sheet-gained">{{ $t('同一岗位另一行的内容会一起导入') }}</span>
           </td>
           <td v-for="(column, place) in slots" :key="column ?? 'status'" :class="{ unused: column !== null && !columns[column] }">
             <template v-if="column === null || columns[column] === 'status'">

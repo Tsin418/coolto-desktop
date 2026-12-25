@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
 
 import type { JdRecord } from "../src/api/types.js";
@@ -38,12 +39,65 @@ test("the chat is told about the page, the job and the resume, and that the user
 });
 
 test("an address the user typed starts the way to a form anew", () => {
-  const entries = ["https://a.example/job/4", "https://a.example/apply/7"].map((url) => ({ url }));
-  let at = 0;
-  const contents = { isDestroyed: () => false, navigationHistory: { getAllEntries: () => entries, getActiveIndex: () => at } } as never;
-  addressTyped(contents);
-  at = 1;
-  assert.deepEqual(pageTrail(contents, ["https://a.example/list"]), ["https://a.example/apply/7"]);
-  at = 0;
-  assert.deepEqual(pageTrail(contents), ["https://a.example/job/4"], "back before it");
+  const tab = history("https://a.example/job/4");
+  tab.type("https://a.example/apply/7");
+  assert.deepEqual(pageTrail(tab.contents, ["https://a.example/list"]), ["https://a.example/apply/7"]);
+  tab.go(-1);
+  assert.deepEqual(pageTrail(tab.contents), ["https://a.example/job/4"], "back before it");
+  tab.go(1);
+  assert.deepEqual(pageTrail(tab.contents, ["https://a.example/list"]), ["https://a.example/apply/7"], "and forward to it");
 });
+
+test("after stepping back from a typed address, the links of the page lead to the form again", () => {
+  const list = "https://a.example/list", job = "https://a.example/job/5", form = "https://a.example/apply/5";
+  for (const how of ["link", "script"] as const) {
+    const tab = history(job);
+    tab.type("https://b.example/news");
+    tab.go(-1);
+    tab[how](form);
+    assert.deepEqual(pageTrail(tab.contents, [list]), [form, job, list], how);
+    tab.link("https://a.example/thanks");
+    assert.deepEqual(pageTrail(tab.contents, [list]), ["https://a.example/thanks", form, job, list], how);
+  }
+  const twice = history(job);
+  twice.type("https://b.example/one");
+  twice.type("https://b.example/two");
+  twice.go(-1);
+  assert.deepEqual(pageTrail(twice.contents, [list]), ["https://b.example/one"], "the first typed one counts again");
+  twice.go(-1);
+  twice.link(form);
+  assert.deepEqual(pageTrail(twice.contents, [list]), [form, job, list]);
+});
+
+test("a page that moves on by itself, or a link that was stopped, does not join a typed address to the page before", () => {
+  const tab = history("https://a.example/job/5");
+  tab.type("https://b.example/short");
+  tab.replace("https://b.example/apply/9");
+  assert.deepEqual(pageTrail(tab.contents), ["https://b.example/apply/9"]);
+  tab.go(-1);
+  tab.stopped();
+  tab.go(1);
+  assert.deepEqual(pageTrail(tab.contents), ["https://b.example/apply/9"]);
+  const pressed = history("https://a.example/job/5");
+  pressed.stopped();
+  pressed.type("https://b.example/apply/9");
+  assert.deepEqual(pageTrail(pressed.contents), ["https://b.example/apply/9"]);
+});
+
+/** A tab as Electron tells of it: the history, and the events a link, a script or a typed address sends. */
+function history(first: string) {
+  const on = new EventEmitter();
+  let entries = [{ url: first }];
+  let at = 0;
+  const contents = Object.assign(on, { isDestroyed: () => false, navigationHistory: { getAllEntries: () => entries, getActiveIndex: () => at } }) as never;
+  const open = (url: string): void => { entries = [...entries.slice(0, at + 1), { url }]; at += 1; };
+  return {
+    contents,
+    type(url: string): void { addressTyped(contents); open(url); on.emit("did-navigate"); },
+    link(url: string): void { on.emit("will-navigate"); open(url); on.emit("did-navigate"); },
+    script(url: string): void { open(url); on.emit("did-navigate-in-page", {}, url, true); },
+    replace(url: string): void { on.emit("will-navigate"); entries[at] = { url }; on.emit("did-navigate"); },
+    stopped(): void { on.emit("will-navigate"); },
+    go(steps: number): void { at += steps; on.emit("did-navigate"); },
+  };
+}

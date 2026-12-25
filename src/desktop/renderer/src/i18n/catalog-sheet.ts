@@ -38,6 +38,7 @@ export const sheetMessages: Record<string, string> = {
   "缺岗位": "No role",
   "已经记过": "Already recorded",
   "表里重复": "Twice in the table",
+  "同一岗位另一行的内容会一起导入": "Takes in the other row of this job",
   "还没投": "Not applied yet",
   "状态认不出，原文记在备注": "Unknown status, kept in the notes",
   "年份是推断的": "Year inferred",
