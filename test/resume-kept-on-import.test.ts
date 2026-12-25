@@ -43,10 +43,10 @@ test("today offers to organise a kept resume until the user says no", async () =
   const said: string[] = [];
   const view = mountSfc(card, { onAgain: () => said.push("again"), onChat: () => said.push("chat") });
   await settle();
-  assert.match(view.root.text, /还没有整理成经历/u);
+  assert.match(view.root.text, /整理成经历后/u);
   for (const button of view.root.byTag("button")) await button.props.onClick?.({});
   await settle();
   assert.deepEqual(said, ["again", "chat"]);
-  assert.doesNotMatch(view.root.text, /还没有整理成经历/u);
+  assert.doesNotMatch(view.root.text, /整理成经历后/u);
   view.unmount();
 });

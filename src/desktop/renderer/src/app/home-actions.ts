@@ -62,7 +62,7 @@ export function useHomeActions(shell: Shell, home: { nextJob(): ApplicationRefer
     if (!chat || !attached) return;
     try {
       const file = { conversationId: chat, fileId: attached.id };
-      if (!await dropKind(desktopApi, file)) return;
+      if (!await dropKind(desktopApi, file) || (await desktopApi.deliveryResumeFiles.list()).length) return;
       await desktopApi.attachments.keepOriginal(file);
       await home.refresh();
     } catch { /* Organising goes on, and its card keeps the file too. */ }

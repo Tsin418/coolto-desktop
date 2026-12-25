@@ -9,9 +9,11 @@ import type { JdProposalService } from "../jd-library/jd-proposal-service.js";
 type Jobs = Pick<JdProposalService, "revise">;
 const FIELDS: readonly BrowserFilledField[] = ["company", "sourceUrl", "location", "rawText"];
 const empty = (value: unknown) => typeof value !== "string" || !value.trim();
+/** An address that cannot be kept is not offered either. */
+const found = (page: JobPage, field: BrowserFilledField) => field === "sourceUrl" ? usableJdSourceUrl(page.sourceUrl) : page[field];
 
 export function missingFields(page: JobPage, saved: JdRecord): BrowserFilledField[] {
-  return FIELDS.filter((field) => empty(saved[field]) && !empty(page[field]));
+  return FIELDS.filter((field) => empty(saved[field]) && !empty(found(page, field)));
 }
 
 export class BrowserJobFill {
@@ -24,7 +26,7 @@ export class BrowserJobFill {
     const { title } = await jobs.revise(jdId, (current) => {
       const add = (key: keyof JdFormInput, value: unknown) => { before[key] = current[key]; added[key] = value; };
       for (const field of FIELDS) {
-        const value = field === "sourceUrl" ? usableJdSourceUrl(page.sourceUrl) : page[field];
+        const value = found(page, field);
         if (!empty(current[field]) || empty(value)) continue;
         add(field, value);
         filled.push(field);

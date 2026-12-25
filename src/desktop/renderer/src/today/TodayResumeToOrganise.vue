@@ -17,9 +17,9 @@ function dismiss(): void {
 
 <template>
   <section v-if="!off" class="today-organise" data-testid="today-organise">
-    <p>{{ $t('简历原件已经存好，可以直接投递，但还没有整理成经历。对话里有没确认的整理卡就去确认，没有可以重新整理。') }}</p>
+    <p>{{ $t('简历已经存好，可以直接投。整理成经历后，才能按岗位改简历。') }}</p>
     <div>
-      <button type="button" class="small-secondary-button" @click="emit('again')">{{ $t('重新整理') }}</button>
+      <button type="button" class="small-secondary-button" @click="emit('again')">{{ $t('选简历重新整理') }}</button>
       <button type="button" class="small-secondary-button" @click="emit('chat')">{{ $t('去对话里看') }}</button>
       <button type="button" class="loop-inline-action" @click="dismiss">{{ $t('不用整理') }}</button>
     </div>

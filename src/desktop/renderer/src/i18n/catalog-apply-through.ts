@@ -5,9 +5,11 @@ export const applyThroughMessages: Record<string, string> = {
   "请粘贴申请页的网址": "Paste the address of the application page",
   "补上{fields}": "Add {fields}",
   "已补上{fields}": "Added {fields}",
-  "简历原件已经存好，可以直接投递，但还没有整理成经历。对话里有没确认的整理卡就去确认，没有可以重新整理。":
-    "Your resume file is saved and can be sent. It is not turned into experiences yet: confirm the waiting card in the chat, or organize it again.",
-  "重新整理": "Organize again",
+  "简历已经存好，可以直接投。整理成经历后，才能按岗位改简历。":
+    "Your resume is saved and can be sent. Turn it into experiences to tailor resumes to each job.",
+  "选简历重新整理": "Choose the file again to organize it",
+  "只粘贴网址本身，不要带其他文字": "Paste only the address, without other text",
+  "这是邮箱地址，不是申请页网址": "That is an email address, not an application page",
   "去对话里看": "Open the chat",
   "不用整理": "No need",
   "发了，记为已接受": "Sent, mark accepted",

@@ -55,13 +55,20 @@ test("the first resume handed over is sorted at once, or kept when no model is c
 test("a posting, or a file for somebody who has a resume already, stays attached and nothing happens", async () => {
   for (const [change, back] of [
     [{ kind: "job" }, { kind: "resume" }], [{ experiences: 1 }, { experiences: 0 }],
-    [{ originals: 1 }, { originals: 0 }], [{ written: 1 }, { written: 0 }],
+    [{ originals: 1, key: false }, { originals: 0, key: true }], [{ written: 1 }, { written: 0 }],
   ]) {
     Object.assign(state, change);
     await home().takeDropped();
     assert.deepEqual(calls, [], JSON.stringify(change));
     Object.assign(state, back);
   }
+});
+
+test("a kept file that was never organised does not stop the next one, and is not kept twice", async () => {
+  state.originals = 1;
+  await home().takeDropped();
+  assert.deepEqual(calls, ["send 请把这份材料尽可"]);
+  state.originals = 0;
 });
 
 test("a second resume handed over before the first is confirmed is not sent for organising again", async () => {

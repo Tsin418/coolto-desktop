@@ -29,3 +29,16 @@ test("the page remembered for a record is the form, never the page after submitt
   assert.equal(guide.view()?.notice, "sent");
   assert.deepEqual([guide.appliedPage()?.url, guide.appliedPage()?.title], ["https://hr.example/apply/9", "网申 - 南山汽车"]);
 });
+
+test("a label of the form, a value in it or a job board is never taken for the company", () => {
+  for (const [title, lines, roleName] of [
+    ["算法工程师", ["推荐公司"], "算法工程师"], ["运营专员", ["最近一家公司"], "运营专员"],
+    ["软件开发工程师", ["外语能力", "计算机信息"], "软件开发工程师"], ["测试工程师", ["是否服从分配到子公司"], "测试工程师"],
+    ["设计师", ["作品信息"], "设计师"], ["投递简历", ["毕业院校", "清华大学"], undefined],
+    ["Java开发工程师_招聘_前程无忧网络", [], "Java开发工程师"], ["招聘系统 - 北森云计算有限公司", ["产品经理"], "产品经理"],
+  ] as const) {
+    assert.deepEqual(appliedNames({ title, lines: [...lines] }), roleName ? { roleName } : {}, title);
+  }
+  assert.deepEqual(appliedNames({ title: "在线申请", lines: ["星河科技有限公司"] }), { companyName: "星河科技有限公司" });
+  assert.deepEqual(appliedNames({ title: "Careers at Foo Labs", lines: ["Backend Developer"] }), { companyName: "Foo Labs", roleName: "Backend Developer" });
+});
