@@ -58,6 +58,31 @@ export function readSends(address: string): boolean {
   return GETS.test(spelledOut(url.pathname)) || ACTION_QUERY.test(url.search);
 }
 
+const LAST = "(?:/v?\\d+)?(?:\\.\\w+)?/?$";
+const THEIRS = "(?:hr|recruiters?|employers?|boss|compan(?:y|ies)|jobs?|positions?|candidates?)";
+/** Tells others, answers them, gives something up or changes who may see the user. A list of invitations only shows them. */
+const TELLS = new RegExp([
+  `[/:](?:[\\w-]+-)?(?:share|publish|refer|invite|forward|unlock|grant|accept|decline|reject|join|pay|subscribe)${LAST}`,
+  `[/:](?:share|referral|invitation|message|chat|conversation|friend|appointment|booking|order|payment|contact)s?/(?:create|add|new|send|start|confirm|request|pay)${LAST}`,
+  `[/:](?:referral|booking|appointment|payment)s?${LAST}`, `/(?:im|chat|conversation|hr)s?/(?:[^/]+/)?messages?${LAST}`, `/${THEIRS}/(?:[^/]+/)?(?:contact|call|phone)${LAST}`,
+  `[/:](?:set-?|update-?)?(?:[\\w-]+-)?(?:visibility|visible|open-?to-?work|make-?public|set-?public|background-?check|talent-?(?:pool|community))${LAST}`,
+  `/(?:offer|contract|agreement)s?/(?:[^/]+/)?(?:sign|confirm|reply)${LAST}`, `/(?:resume|cv|application|account)s?/(?:[^/]+/)?(?:delete|remove|cancel|authori[sz]e)${LAST}`,
+].join("|"), "u");
+/** Whose names those words have as well: the choice about cookies, and what only counts or signs an upload. */
+const OWN_MATTER = /cookie|gdpr|consent\/(?:reject|decline|deny)|\/(?:logs?|track(?:ing)?|metrics?|analytics|oss|cos|upload)\//u;
+const DELETES = /\/(?:resumes?|cv|applications?|accounts?|profiles?|attachments?|offers?|interviews?)(?:\/[^/]+)?\/?$/u;
+
+/**
+ * Whether a request does something in the user's name that a look, an answer or a way out never asks for. Asked only
+ * after such a press: going on in a form may store what the user agreed to on that page.
+ */
+export function requestTells(method: string, address: string): boolean {
+  if (/^(?:GET|HEAD|OPTIONS)$/iu.test(method)) return false;
+  let path: string;
+  try { path = spelledOut(new URL(address).pathname).replaceAll("_", "-"); } catch { return false; }
+  return !OWN_MATTER.test(path) && (TELLS.test(path) || /^DELETE$/iu.test(method) && DELETES.test(path) && !ONLY_KEEPS.test(path));
+}
+
 /** A new application, unless the request says that it is a draft. Right after a question is answered nobody asked for one. */
 export function createsApplication(method: string, address: string, body: string): boolean {
   if (!/^POST$/iu.test(method) || /draft|"(?:status|state)"\s*:\s*"(?:new|started|in_?progress)/iu.test(body)) return false;
