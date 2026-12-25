@@ -1,5 +1,6 @@
 /** What the tracker, the calendar, today and the exported table say has to be what is true. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 
 import { sheetExport } from "../src/tracker/sheet/export-rows.js";
@@ -132,4 +133,12 @@ test("today keeps one line for the next interview after its seven days", async (
     assert.equal(line.length, 1);
     assert.match(line[0]!.text, /更晚的面试.*12月29日.*b · BE/u);
   }
+});
+
+test("a card of the narrow columns reads a long company or role over two lines", () => {
+  const css = readFileSync(new URL("../src/desktop/renderer/src/styles/tracker-cards.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/gu)]
+    .filter(([, selector]) => /\.tracker-card-heading[^,{]*(strong|> span)/u.test(selector!));
+  assert.ok(rules.some(([, , body]) => /line-clamp:\s*2/u.test(body!)), "two lines");
+  assert.ok(rules.every(([, , body]) => !/white-space:\s*nowrap/u.test(body!)), "never one cut line");
 });

@@ -47,8 +47,16 @@
   gap: 3px;
 }
 
+/* Two lines, not one cut short: all five columns in sight leaves little width beside the status. */
 .tracker-card-heading strong,
-.tracker-card-heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tracker-card-heading div > span,
+.tracker-card-heading span > span {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .tracker-card-heading strong { color: var(--text); font-size: 13px; }
 .tracker-card-heading div > span { color: var(--text-soft); font-size: 11.5px; }
 
