@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test, { beforeEach } from "node:test";
+import { ref } from "vue";
 
 const shared = new URL("../src/desktop/shared/", import.meta.url);
 registerHooks({
@@ -101,4 +102,16 @@ test("jobs that cannot be read now do not throw the place away", async () => {
   assert.equal((await reload()).state.value, undefined);
   readable = true;
   assert.equal((await reload()).current(), "a");
+});
+
+test("a queue waits for the saved data to open at the start of the app", async () => {
+  await useApplyQueue().start(["a", "b"]);
+  readable = false;
+  const opened = ref(false);
+  const queue = useApplyQueue(undefined, opened);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  readable = true;
+  opened.value = true;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(queue.current(), "a");
 });

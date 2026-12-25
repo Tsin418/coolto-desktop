@@ -154,6 +154,7 @@ export function useAppShell() {
     send: (text, reference, resume) => send(text, resume, reference),
     attachment: conversationAttachment,
     setError: gate.reportError,
+    workspaceReady: session.workspaceReady,
   });
   const resumeInstructions = useResumeInstructionActions({
     workspace: resumeWorkspace,

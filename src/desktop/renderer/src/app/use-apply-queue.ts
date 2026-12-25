@@ -1,4 +1,4 @@
-import { shallowRef } from "vue";
+import { shallowRef, watch, type Ref } from "vue";
 
 import type { JobRepositoryJd } from "@desktop/types";
 import { keptCarried, type ApplyCarried } from "../apply/apply-carry";
@@ -42,7 +42,11 @@ async function named(applicationId: string | undefined): Promise<QueueState["las
  * and opened again, and the queue is still there after the page is loaded again. A job in it counts
  * as applied once it has an application, however that was recorded.
  */
-export function useApplyQueue(reportError: (message: string) => void = () => undefined) {
+export function useApplyQueue(
+  reportError: (message: string) => void = () => undefined,
+  /** Whether the saved data is open yet; the jobs of a queue left behind cannot be read before. */
+  opened?: Ref<boolean>,
+) {
   const state = shallowRef<QueueState>();
   const summary = shallowRef<QueueSummary>();
   const moving = shallowRef(false);
@@ -66,7 +70,10 @@ export function useApplyQueue(reportError: (message: string) => void = () => und
     keep(index < ids.length ? { ...rest, ids, index, ...(last ? { last } : {}) } : undefined);
   }
   const left = readQueue();
-  if (left) void revive(left);
+  if (left && (opened?.value ?? true)) void revive(left);
+  else if (left && opened) {
+    const stop = watch(opened, (now) => { if (now) { stop(); void revive(left); } });
+  }
 
   async function guarded<T>(work: () => Promise<T>): Promise<T | undefined> {
     if (moving.value) return undefined;

@@ -22,6 +22,7 @@ export function useWorkspaceFlows(input: {
   send(text: string, reference?: JdChatReference, resume?: ResumeChatReference): Promise<unknown>;
   attachment: { attachment: Ref<unknown>; select(): Promise<unknown> };
   setError(message: string): void;
+  workspaceReady: Ref<boolean>;
 }) {
   const jobFlow = useJobFlowNavigation(input.pages);
   const requests = useChatRequests(input);
@@ -40,7 +41,7 @@ export function useWorkspaceFlows(input: {
   const apply = useApplyPanel({
     showTracker: jobFlow.showTracker,
     startJdAction: requests.startJdAction,
-    queue: useApplyQueue(input.setError),
+    queue: useApplyQueue(input.setError, input.workspaceReady),
   });
 
   /** An old resume: the assistant reads it in a chat. Without one the file itself is kept to send. */
