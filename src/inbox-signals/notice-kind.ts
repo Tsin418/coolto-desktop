@@ -139,7 +139,8 @@ function offers(sentence: string): boolean {
 /** "18:00前未回复，面试取消" is a rule as well, unless it says that it has happened. */
 const UNANSWERED = /(?:未|没有?|不)(?:及时|按时|能)?(?:回复|确认|操作|登录|完成|参加)/u;
 
-function cancels(sentence: string): boolean {
+/** Whether a sentence says that an interview or a test is off. */
+export function cancels(sentence: string): boolean {
   return !(UNANSWERED.test(sentence) && !/已(?:经|被|自动)*取消/u.test(sentence)) && CANCELED.test(clauses(sentence).filter((item) => !CANCEL_RULE.test(item)).join("，"));
 }
 

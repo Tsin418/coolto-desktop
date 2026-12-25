@@ -205,7 +205,7 @@ function pick(event: Event): void {
         <NoticeResult v-if="view" :view="view" :choice="check.choice.value" :company-name="check.companyName.value"
           :role-name="check.roleName.value" :round="check.round.value" :disabled="saving" v-model:offer="check.offer.value"
           :manual-as="check.manualAs.value" :manual-at="check.manualAt.value"
-          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @time="check.setTime" @reply="reply" />
+          @choose="check.choose" @rename="check.rename" @pick="check.pickRound" @cancel="check.pickCancel" @time="check.setTime" @reply="reply" />
         <button v-else class="loop-inline-action" type="button" :disabled="reading" @click="picker?.click()">
           <FileText :size="14" aria-hidden="true" />{{ $t(reading ? '正在读取…' : '选择邮件文件或截图，也可以直接粘贴、拖进来') }}</button>
         <button v-if="!found && !notice.trim()" class="loop-inline-action mail-update-connect" type="button" data-testid="mail-update-connect"

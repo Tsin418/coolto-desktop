@@ -65,6 +65,13 @@ export function finishedRound(
   return round.status === "completed" ? null : round;
 }
 
+/** The round that is off, beside what the same news arranges. */
+export function calledOffRound(
+  value: MailUpdateInput, rounds: readonly InterviewRound[], references: TrackerReferences,
+): InterviewRound | null {
+  return value.canceledInterviewRef ? roundOf(value.canceledInterviewRef, rounds, references) : null;
+}
+
 function savedRound(
   value: MailUpdateInput, rounds: readonly InterviewRound[], references: TrackerReferences,
 ): InterviewRound | null {

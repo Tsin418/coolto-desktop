@@ -1,7 +1,8 @@
-import { readOfferTerms, type OfferTerms } from "../../../inbox-signals/notice-offer.js";
+import { readOfferTerms } from "../../../inbox-signals/notice-offer.js";
 import { mailUpdatePreview } from "../../../inbox-signals/mail-update-approval.js";
 import type { MailUpdateInput } from "../../../inbox-signals/mail-update-types.js";
 import { readNotice, type NoticeReading } from "../../../inbox-signals/notice-reading.js";
+import { readRebooking } from "../../../inbox-signals/notice-rebooked.js";
 import { readSlotOffer } from "../../../inbox-signals/notice-slots.js";
 import { chatText } from "../../../inbox-signals/notice-chat-heads.js";
 import { savedApplications } from "../../../inbox-signals/saved-applications.js";
@@ -17,8 +18,10 @@ import type { JdReader, JdWriter } from "../../../api/types.js";
 import type { ApplicationSyncStore } from "../application-library/application-sync-store.js";
 import { hostLanguage } from "../host-language.js";
 import type { ApplicationTrackerDetailService } from "../tracker/application-tracker-detail-service.js";
+import { calledOffUpdate, callOffChoice, KEEP, type CallOff } from "./notice-call-off.js";
 import { noticeApplicationWriter } from "./notice-application-writer.js";
 import { alreadyRecorded } from "./notice-known.js";
+import { offerFields } from "./notice-offer-fields.js";
 import { manualKinds, typedUpdate } from "./notice-manual.js";
 import { choices, namedIn } from "./notice-named.js";
 import type { NoticeUndo } from "./notice-undo.js";
@@ -55,15 +58,19 @@ export class NoticeCheckService {
   }) {}
 
   /** `receivedAt`: the text is a mail found in a mailbox, which may be one that was checked before. */
-  public async check({ text, target: chosen, round, manual }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
+  public async check({ text, target: chosen, round, cancel, manual }: NoticeCheckRequest, receivedAt?: string): Promise<NoticeCheckView> {
     this.#latest = undefined;
     const run = ++this.#checks;
     const now = (this.source.now ?? Date.now)();
     const language = hostLanguage() === "en-US" ? "en" : "zh";
-    const reading = readNotice(text, { now, deviceZone: this.source.deviceZone, language, receivedAt });
+    const input = { now, deviceZone: this.source.deviceZone, language, receivedAt, pasted: !receivedAt } as const;
+    const first = readNotice(text, input);
+    // "原面试取消，请另选时间": what takes its place is read on its own.
+    const rebooked = first.update?.change === "interview_canceled" || !first.update && first.partial?.kind === "canceled"
+      ? readRebooking(text, input) : null;
+    const reading = rebooked ? { ...rebooked.reading, names: first.names } : first;
     // "哪个时间方便": the times, or the page to book on, are for the user to choose from.
-    const offered = reading.update ? null
-      : readSlotOffer(text, { now, deviceZone: this.source.deviceZone, receivedAt, pasted: !receivedAt });
+    const offered = rebooked ? rebooked.offered : reading.update ? null : readSlotOffer(text, input);
     // Without a time of its own the notice still says enough for one the user types.
     if (!reading.update && !reading.partial) return { recognized: false, doubt: reading.doubt ?? "kind" };
     // What the tracker is given leaves out who sent a chat message and when.
@@ -91,17 +98,20 @@ export class NoticeCheckService {
     }) : undefined;
     const update = typed ? pickedUpdate(typedUpdate(reading.partial!, typed, language, offered), picked, typed.at)
       : reading.update;
-    const base = { applications: choices(saved, company), names, target, ...form, ...picked ? { choose: picked } : {} };
+    const off = rebooked && target && "applicationId" in target
+      ? callOffChoice(rebooked.old, await this.source.interviews.list(target.applicationId), { ...input, chosen: cancel }) : null;
+    const extra = { ...picked ? { choose: picked } : {}, ...off ? { callOff: off.view } : {} };
+    const base = { applications: choices(saved, company), names, target, ...form, ...extra };
     const open = { recognized: true as const, ...base };
     // Nothing to show yet: the user has not typed the time.
     if (!update) {
-      return { recognized: false, doubt: reading.doubt ?? "kind", manual: { ...base, ...form.manual! }, ...picked ? { choose: picked } : {} };
+      return { recognized: false, doubt: reading.doubt ?? "kind", manual: { ...base, ...form.manual! }, ...extra };
     }
     if (!target || !("applicationId" in target) && !(target.companyName.trim() && target.roleName.trim())) {
       return { ...open, update: null, problem: null };
     }
     const application = target && "applicationId" in target ? saved.find((item) => item.id === target.applicationId) : undefined;
-    if (receivedAt && !typed && application && await alreadyRecorded({
+    if (receivedAt && !typed && !off?.round && application && await alreadyRecorded({
       application, receivedAt, reading, text, now: (this.source.now ?? Date.now)(), deviceZone: this.source.deviceZone,
       reminders: (id) => this.source.reminderProposals.list(id), interviews: (id) => this.source.interviews.list(id),
       events: async (id) => await this.source.statusEvents?.(id) ?? [],
@@ -112,7 +122,7 @@ export class NoticeCheckService {
     });
     try {
       const read = { ...reading, update };
-      const { input, plan } = await this.#inputFor(read, target, service.references, round, receivedAt);
+      const { input, plan } = await this.#inputFor(read, target, service.references, round, receivedAt, off);
       const pick = plan.pick ? { pick: roundChoices(plan.pick, read, this.source.deviceZone, application?.companyName ?? "", receivedAt) } : {};
       // The user may have to choose another application, so the list stays.
       if (!input) return { ...open, ...pick, update: null, problem: plan.problem ?? null };
@@ -126,7 +136,8 @@ export class NoticeCheckService {
       const facts = summary.slice(1, -1).filter(({ value }) =>
         value !== view.interview?.timeQuote && value !== "scheduled");
       const stored = saved.find((item) => item.id === view.applicationId)?.offer;
-      const kept = view.booking && reading.partial?.kind === "canceled" && application
+      // The user unticked the old interview, or the notice could not be taken apart.
+      const kept = view.booking && (off ? off.view.value === KEEP : reading.partial?.kind === "canceled") && application
         && (await this.source.interviews.list(application.id)).some((item) => item.status === "scheduled" && Date.parse(item.scheduledAt ?? "") > now);
       const added = [...kept ? [STILL_THERE] : [],
         ...plan.computed ? [COMPUTED] : [], ...plan.changedLately ? [CHANGED_LATELY] : [],
@@ -161,7 +172,7 @@ export class NoticeCheckService {
   /** No input while the user has to say which saved round it is, or when no time can be told. */
   async #inputFor(
     { update: read, about }: NoticeReading, target: NoticeTarget, references: TrackerReferences,
-    chosen: string | undefined, receivedAt: string | undefined,
+    chosen: string | undefined, receivedAt: string | undefined, off: CallOff | null,
   ): Promise<{ input: MailUpdateInput | null; plan: RoundPlan }> {
     const update = read!;
     if (!("applicationId" in target)) {
@@ -170,6 +181,11 @@ export class NoticeCheckService {
       return { input: plan.update && { ...plan.update, newApplication: target }, plan };
     }
     const rounds = await this.source.interviews.list(target.applicationId);
+    if (off?.waiting) return { input: null, plan: { update: null } };
+    if (off) {
+      const both = calledOffUpdate(update, off, rounds, references, this.source.deviceZone);
+      return { input: { ...both, applicationRef: references.application(target.applicationId) }, plan: { update: both } };
+    }
     const { status } = await this.source.applications.getApplication(target.applicationId);
     // A test in the middle of the interviews is a task, no step back.
     const testLater = update.change === "screening" && update.deadline && ["interviewing", "offer"].includes(status);
@@ -199,15 +215,3 @@ export function noticeCheckService(stores: Omit<MailTrackerUpdateSource, "userTe
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 }
-
-/** What the notice says over what is stored; what it does not say stays as it was. */
-function offerFields(
-  stored: ApplicationOffer, terms: OfferTerms, dueAt: string | undefined,
-): { values: ApplicationOffer; periodUnknown: boolean } {
-  const { salaryPeriod, ...read } = terms;
-  const values: ApplicationOffer = {
-    ...stored, ...read, ...salaryPeriod ? { salaryPeriod } : {}, ...dueAt ? { replyBy: localDay(dueAt) } : {},
-  };
-  return { values, periodUnknown: terms.salary !== undefined && !salaryPeriod };
-}
-

@@ -19,7 +19,7 @@ import type { ApplicationSyncStore } from "../application-library/application-sy
 import type { InterviewProposalService } from "../tracker/interview-proposal-service.js";
 import type { InterviewSyncStore } from "../tracker/interview-sync-store.js";
 import type { ReminderProposalService } from "../tracker/reminder-proposal-service.js";
-import { aboutTest, finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
+import { aboutTest, calledOffRound, finishedRound, interviewChange, statusSteps } from "./mail-update-changes.js";
 import { newSubject, type UpdateSubject } from "./mail-update-records.js";
 import { bookingKnown, reminded, writeMailUpdate, type StoredUpdate } from "./mail-update-write.js";
 import type { NoticeApplicationWriter } from "./notice-application-writer.js";
@@ -84,17 +84,18 @@ export class MailTrackerUpdateService {
     const statusPath = statusSteps(value.change, subject.status, aboutTest(value, rounds, this.references));
     const interview = interviewChange(value, rounds, this.references, reading);
     const finished = finishedRound(value, rounds, this.references);
+    const calledOff = calledOffRound(value, rounds, this.references);
     const { deadline, notes: deadlineNotes } = value.deadline
       ? await this.#deadline(value.deadline, application?.id, reading) : { deadline: null, notes: [] };
     const found = value.booking ? bookingFromMail(value.booking, reading) : null;
     const booking = found && application && await bookingKnown(this.input.reminderProposals, application.id, found.booking.link)
       ? null : found?.booking ?? null;
     const clearPendingConfirmation = value.change === "application_confirmed" && subject.pendingConfirmation;
-    if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !deadline && !booking && !clearPendingConfirmation) {
+    if (application && !withTerms && statusPath.length === 0 && !interview && !finished && !calledOff && !deadline && !booking && !clearPendingConfirmation) {
       throw new Error(deadlineNotes.includes("deadline_passed")
         ? "这个截止时间已经过去，没有需要更新的内容" : "「投递与面试」里已经是这个状态，没有需要更新的内容");
     }
-    const clashes = interview ? clashLines({ applications: saved, interviews: await this.input.interviews.list() },
+    const clashes = interview ? clashLines({ applications: saved, interviews: (await this.input.interviews.list()).filter((item) => item.id !== calledOff?.id) },
       { ...interview.next, scheduledAt: interview.next.scheduledAt ?? null, durationMinutes: interview.next.durationMinutes ?? null },
       { interviewId: interview.current?.id ?? null, applicationId: application?.id ?? null }) : [];
     const booked = application && interview
@@ -104,7 +105,7 @@ export class MailTrackerUpdateService {
       source, evidenceQuotes: value.evidenceQuotes.map((quote) => quote.trim()),
       currentStatus: subject.status, statusPath, clearPendingConfirmation,
       interview: interview && { current: interview.current, next: interview.next, timeQuote: interview.timeQuote },
-      deviceZone, finished, deadline, ...booking ? { booking } : {}, ...booked?.done.length ? { booked: booked.done } : {}, clashes,
+      deviceZone, finished, ...calledOff ? { calledOff } : {}, deadline, ...booking ? { booking } : {}, ...booked?.done.length ? { booked: booked.done } : {}, clashes,
       notes: this.#notes(source, [
         ...suspicionNotes(sources), ...namesGiven ? [] : matchNotes(sources, subject, saved, source),
         ...interview?.notes ?? [], ...this.#undated(source, texts, value), ...deadlineNotes, ...found?.notes ?? [], ...booked?.unsure ? ["bookings_left" as const] : [],

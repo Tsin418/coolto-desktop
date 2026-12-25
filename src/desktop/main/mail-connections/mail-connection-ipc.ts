@@ -63,10 +63,11 @@ export function registerMailConnectionIpc(
 const MAX_NOTICE_LENGTH = 200_000;
 
 function noticeRequest(value: unknown): NoticeCheckRequest {
-  const { text, target, round, manual } = strictRecord(value, ["text", "target", "round", "manual"], "通知");
+  const { text, target, round, cancel, manual } = strictRecord(value, ["text", "target", "round", "cancel", "manual"], "通知");
   if (typeof text !== "string" || text.length > MAX_NOTICE_LENGTH) throw new Error("通知内容无效");
   const picked = {
     ...round === undefined ? {} : { round: requiredId(round, "round") },
+    ...cancel === undefined ? {} : { cancel: requiredId(cancel, "cancel") },
     ...manual === undefined ? {} : { manual: typedTime(manual) },
   };
   if (target === undefined) return { text, ...picked };

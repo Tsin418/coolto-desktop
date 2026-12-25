@@ -10,6 +10,7 @@ import { translateSentences } from "../i18n/host-sentences";
 import { translate } from "../i18n/locale";
 import type { OfferForm } from "../tracker/offer-form";
 import { noticeTime } from "./notice-time";
+import NoticeCallOff from "./NoticeCallOff.vue";
 import NoticeManualTime from "./NoticeManualTime.vue";
 import NoticeRoundPick from "./NoticeRoundPick.vue";
 import NoticeSlotPick from "./NoticeSlotPick.vue";
@@ -23,6 +24,7 @@ const offer = defineModel<OfferForm | undefined>("offer");
 defineEmits<{
   choose: [value: string]; rename: [field: "companyName" | "roleName", value: string]; pick: [value: string];
   time: [field: "as" | "at", value: string];
+  cancel: [value: string];
   reply: [option: NoticeSlotOption | undefined];
 }>();
 
@@ -98,6 +100,7 @@ const options = computed(() => [
       @pick="$emit('time', 'at', $event)" @reply="$emit('reply', $event)" />
     <NoticeManualTime v-if="manual && typing" :manual="manual" :as="manualAs" :at="manualAt" :disabled="disabled"
       @time="(field, value) => $emit('time', field, value)" />
+    <NoticeCallOff v-if="view.callOff" :off="view.callOff" :disabled="disabled" @cancel="$emit('cancel', $event)" />
     <template v-if="view.recognized">
     <NoticeRoundPick v-if="view.pick" :pick="view.pick" :value="round" :disabled="disabled" @pick="$emit('pick', $event)" />
     <dl v-if="view.update" class="approval-summary">

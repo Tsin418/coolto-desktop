@@ -25,7 +25,7 @@ export async function writeMailUpdate(
 ): Promise<ApplicationRecord> {
   const { view } = update;
   const { applications, interviews, interviewProposals, reminderProposals } = source;
-  for (const round of [view.interview?.current, view.finished]) {
+  for (const round of [view.interview?.current, view.finished, view.calledOff]) {
     if (round && !isDeepStrictEqual(await interviews.get(round.id), round)) throw changed();
   }
   const { applicationId } = view;
@@ -48,6 +48,12 @@ export async function writeMailUpdate(
     const { id: roundId, roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = view.finished;
     await interviewProposals.execute((await interviewProposals.prepareUpdate(roundId, {
       roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status: "completed",
+    })).id);
+  }
+  if (view.calledOff) {
+    const { id: roundId, roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer } = view.calledOff;
+    await interviewProposals.execute((await interviewProposals.prepareUpdate(roundId, {
+      roundNumber, interviewType, scheduledAt, timezone, durationMinutes, locationOrLink, interviewer, status: "canceled",
     })).id);
   }
   if (view.interview) {

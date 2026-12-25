@@ -53,13 +53,12 @@ test("a called-off interview with a new choice is not saved as called off", asyn
   assert.equal(view.recognized, false);
   assert.deepEqual(view.choose?.options.map((item) => item.at), ["2027-01-07T10:00", "2027-01-08T14:00"]);
   const picked = await notices.check({ text, manual: { as: "interview", at: "2027-01-08T14:00" } });
-  assert.ok(picked.recognized && picked.pick, "which saved interview it is, is asked");
-  const round = picked.pick.options[0]!.value;
-  const moved = await notices.check({ text, manual: { as: "interview", at: "2027-01-08T14:00" }, round });
-  assert.ok(moved.recognized && moved.update);
-  await notices.save(moved.update.id);
+  assert.ok(picked.recognized && picked.update);
+  assert.equal(picked.callOff?.why, "only", "the old one is ticked to be called off");
+  await notices.save(picked.update.id);
   const list = await interviews.list(saved.id);
-  assert.deepEqual(list.map((item) => item.scheduledAt), ["2027-01-08T06:00:00.000Z"]);
+  assert.deepEqual(list.map((item) => [item.status, item.scheduledAt]).sort(),
+    [["canceled", "2027-01-05T06:00:00.000Z"], ["scheduled", "2027-01-08T06:00:00.000Z"]]);
 });
 
 test("a time picked for a company with an interview ahead asks which one it is, instead of giving up", async () => {
@@ -146,19 +145,20 @@ test("times that do not fit are not proposed back, nor those the employer called
   assert.deepEqual(slots(refused), ["2026-12-25T14:00", "2026-12-28T16:00", "2026-12-29T10:00"]);
 });
 
-test("a new time to book after a cancellation says that the old interview is still written down", async () => {
+test("a new time to book after a cancellation calls off the old interview, or says that it is still written down", async () => {
   const { notices, apply, interview } = await noticeDialog();
   const saved = await apply("Contoso", "Designer", "interviewing");
   const text = "Contoso: we had to cancel your interview on January 6. Please pick a new time: https://calendly.com/contoso/again";
-  const warnings = async () => {
-    const view = await notices.check({ text });
+  const warnings = async (cancel?: string) => {
+    const view = await notices.check({ text, ...cancel ? { cancel } : {} });
     assert.ok(view.recognized && view.update);
     assert.equal(view.choose?.unreadable, false);
     return view.update.warnings.filter((item) => item.startsWith("原来那场面试"));
   };
   assert.equal((await warnings()).length, 0);
   await interview(saved.id, "2027-01-06T18:00");
-  assert.equal((await warnings()).length, 1);
+  assert.equal((await warnings()).length, 0, "ticked to be called off");
+  assert.equal((await warnings("none")).length, 1);
 });
 
 test("times to choose from are read without the word interview where the user pastes the notice, not in a mailbox", async () => {

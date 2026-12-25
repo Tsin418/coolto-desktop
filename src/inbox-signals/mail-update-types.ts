@@ -18,6 +18,8 @@ export interface MailUpdateInput {
   interview?: MailInterviewInput;
   /** The round that took place; it is marked as done together with the change. */
   finishedInterviewRef?: string;
+  /** The saved interview the same news calls off, beside what it arranges. Set by the notice dialog only. */
+  canceledInterviewRef?: string;
   /** Something the user has to do by a certain time: finish a test, answer an offer, send papers. */
   deadline?: MailDeadlineInput;
   /** A page the user is asked to book the time on, kept as a task. Never filled in by the Agent. */
@@ -102,6 +104,8 @@ export interface MailUpdateView {
   clearPendingConfirmation: boolean;
   interview: { current: InterviewRound | null; next: InterviewInput; timeQuote: string | null } | null;
   finished: InterviewRound | null;
+  /** Called off along with the change. */
+  calledOff?: InterviewRound;
   deadline: MailDeadline | null;
   booking?: MailBooking;
   /** Tasks of booking a time that the saved interview settles. */
