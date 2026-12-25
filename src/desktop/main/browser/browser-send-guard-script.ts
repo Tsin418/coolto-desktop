@@ -1,7 +1,8 @@
 import { ADDRESS_RULES } from "../../../browser/acting-address.js";
 import { SUBMIT_TEXT_PATTERN } from "./browser-send-words.js";
 
-const KEY = "__coolto_send_guard";
+export const SEND_GUARD_KEY = "__coolto_send_guard";
+const KEY = SEND_GUARD_KEY;
 /** The review the app itself draws over the page: a click there is not a click on the page. */
 const OWN_OVERLAY = "[id^=\"__coolto_review\"],[data-coolto-review-badge]";
 /** What the user pressed a moment ago is still theirs, also when the assistant writes at the same time. */
@@ -23,6 +24,7 @@ export function buildArmScript(mode: SendGuardMode): string {
   const KEY = ${JSON.stringify(KEY)};
   const SENDS = new RegExp(${JSON.stringify(SUBMIT_TEXT_PATTERN.source)}, 'iu');
   const SENDS_TOO = /申請|投遞|應徵|應聘|發送|傳送|遞交/;
+  const REACHES = /立即沟通|继续沟通|打(?:个)?招呼|交换(?:微信|电话|手机|联系)|发(?:送)?简历|接受(?:邀请|offer)|撤回|(?:立即|确认|去)?(?:支付|付款|购买)|确认(?:下单|开通)|(?:签署|注销|删除)(?:$|账号|简历|申请|协议)|\\b(?:easy apply|say hi|withdraw|accept offer|pay now|buy now|subscribe|delete (?:account|application|resume))\\b/i;
   const SEARCHES = /search|filter|query|搜索|搜尋|筛选|篩選|查找|查询/i;
   const RULES = ${JSON.stringify(Object.fromEntries(Object.entries(ADDRESS_RULES).map(([name, rule]) => [name, rule.source])))};
   const rule = (name, text) => new RegExp(RULES[name], 'iu').test(text);
@@ -82,6 +84,20 @@ export function buildArmScript(mode: SendGuardMode): string {
     event.preventDefault();
     event.stopImmediatePropagation();
   };
+  /** The page presses a button that sends by itself, once a field is filled in or a moment later. */
+  const onClick = (event) => {
+    if (event.isTrusted || !state.armed || performance.now() - state.userAt < ${USERS_MS}) return;
+    const from = event.composedPath ? event.composedPath()[0] : event.target;
+    const button = from && from.closest && from.closest('button,a,[role="button"],input[type="button"],input[type="submit"],input[type="image"]');
+    // What the assistant itself presses was judged before.
+    const own = state.own;
+    if (!button || own && (own.contains(button) || button.contains(own))) return;
+    const text = [button.innerText, attr(button, 'aria-label'), button.tagName === 'INPUT' ? button.value : ''].join(' ').trim();
+    if (text.length > 24 || !SENDS.test(text) && !SENDS_TOO.test(text) && !REACHES.test(text)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    state.stopped = true;
+  };
   const onUser = (event) => {
     if (!event.isTrusted || state.typing) return;
     if ((event.composedPath ? event.composedPath() : []).some((el) => el.matches && el.matches(${JSON.stringify(OWN_OVERLAY)}))) return;
@@ -93,6 +109,7 @@ export function buildArmScript(mode: SendGuardMode): string {
       if (!view[KEY + '_on']) {
         view[KEY + '_on'] = true;
         view.addEventListener('submit', onSubmit, true);
+        view.addEventListener('click', onClick, true);
         for (const name of ['pointerdown', 'mousedown', 'touchstart', 'keydown']) view.addEventListener(name, onUser, true);
         const proto = view.HTMLFormElement.prototype;
         const submit = proto.submit;

@@ -7,11 +7,12 @@ import { commitWord, showsToOthers } from "./browser-commit-words.js";
 import { contactWord } from "./browser-contact-guard.js";
 import { whyNotGoOn } from "./browser-next-step.js";
 import {
-  FINAL_BUTTON_PATTERN, FINAL_COMMAND_PATTERN, isCommandEntry, SEND_COMMAND_PATTERN, shortCommand, SUBMIT_CLASS_PATTERN,
+  FINAL_BUTTON_PATTERN, FINAL_COMMAND_PATTERN, SEND_COMMAND_PATTERN, sendsOnlyInThePast, shortCommand, SUBMIT_CLASS_PATTERN,
   SUBMIT_NAME_PATTERN, SUBMIT_TEXT_PATTERN,
 } from "./browser-send-words.js";
 
 export type { ClickTargetHint } from "./browser-click-target.js";
+export { isActionEntry } from "./browser-safe-answers.js";
 
 /**
  * B3: 提交/发送按钮判定。用于 browser_click_element 拒绝点击提交/发送。
@@ -33,12 +34,6 @@ export function isSendCommand(text: string): boolean {
   const said = plainWords(text);
   return SEND_COMMAND_PATTERN.test(said) || shortCommand([said]) !== "" ||
     contactWord({ tagName: "BUTTON", role: null, ariaLabel: "", text: said } as ClickTargetHint) !== "";
-}
-
-/** An entry of a list that does something: "提交申请", "删除简历", "立即沟通". Answers such as "主动投递" and "沟通" are none. */
-export function isActionEntry(text: string): boolean {
-  const said = plainWords(text);
-  return isCommandEntry(said) || showsToOthers([said]) !== "" || contactWord({ tagName: "LI", role: "option", ariaLabel: "", text: said } as ClickTargetHint) !== "";
 }
 
 const NO_FORM: QuestionsAround = { typed: 0, chosen: 0, gone: false, turns: "" };
@@ -210,10 +205,10 @@ function isHarmlessAnswer(hint: ClickTargetHint): boolean {
   return (native || shown.length > 0) && !shown.some((v) => SEND_COMMAND_PATTERN.test(v));
 }
 
-/** "投递记录" opens a list. */
+/** "投递记录", "已投递" and "最新发布" name what was sent or put up before. */
 function isRecordTitle(hint: ClickTargetHint): boolean {
   const shown = shownBy(hint);
-  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$/u.test(text)) &&
+  return shown.length > 0 && shown.every((text) => /^(?:查看)?(?:我的)?(?:投递|申请|应聘)(?:记录|历史|进度|须知|指南|说明)$/u.test(text) || sendsOnlyInThePast(text)) &&
     !SUBMIT_TEXT_PATTERN.test([hint.name, hint.id, hint.testId].join(" "));
 }
 

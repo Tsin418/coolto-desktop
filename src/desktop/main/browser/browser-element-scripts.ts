@@ -27,8 +27,10 @@ export const ELEMENT_HELPERS_SCRIPT = `
     const d = Object.getOwnPropertyDescriptor(proto, prop);
     return d && d.set ? d.set : null;
   };
+  /** What the box of a chat says: "输入消息", "Write a message", "按回车发送". */
+  const WRITES_TO = /^\\s*(?:reply|回复)(?:[\\s.…。:：]*$|\\s+to\\b)|(?:输入|说点|写)[^。]{0,6}(?:消息|什么)|(?:回车|enter)[^。.]{0,12}(?:发送|send)|(?:type|write|send)(?: an?| your)? message/i;
   const viewOf = (el) => el.ownerDocument.defaultView || window;
-  const setInputValue = (el, value) => {
+  const setInputValue = (el, value, isDraft = false) => {
     const view = viewOf(el);
     const proto = el.tagName === 'TEXTAREA'
       ? view.HTMLTextAreaElement.prototype
@@ -36,6 +38,6 @@ export const ELEMENT_HELPERS_SCRIPT = `
     const set = nativeSetter(proto, 'value');
     if (set) set.call(el, value); else el.value = value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!isDraft) el.dispatchEvent(new Event('change', { bubbles: true }));
   };
 `;

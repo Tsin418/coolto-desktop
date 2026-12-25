@@ -46,5 +46,5 @@ export const DRAWN_ANSWER_SCRIPT = `
     return null;
   };
   const isPicked = (el) => el.getAttribute('aria-pressed') === 'true' ||
-    /(?:^|[-_\\s])(?<!(?:not|non|un)[-_])(?:active|selected|checked|pressed)(?:$|[-_\\s])/i.test(String(el.className || ''));
+    /(?:^|[-_\\s])(?<!(?:not|non|un)[-_])(?:active|selected|checked|pressed|current)(?:$|[-_\\s])/i.test(String(el.className || ''));
 `;

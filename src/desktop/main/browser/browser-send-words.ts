@@ -10,6 +10,12 @@ const ELSEWHERE = "(?<!\\p{L})(?:abschicken|absenden|versenden|übermitteln|einr
   "|応募|送信|エントリー(?!シート|一覧)|申し?込|提出する|지원하기|입사 ?지원|제출|보내기|전송|접수하기|สมัคร|ส่งใบ|تقديم|إرسال";
 export const SUBMIT_TEXT_PATTERN =
   new RegExp(`(提交|投递|申请|应聘|应征|发送|传送|发布|送出|递交|\\b(?:submit|send|apply|post|deliver)\\b|${ELSEWHERE})`, "iu");
+/** "已投递", "HR 发布的职位", "最新发布": what was done before, by the user or by the company. */
+const PAST = /已(?:投递|申请|提交|发送|发布|报名)(?=$|[的职岗简公]|列表|记录)|(?:最新|最近|近期|刚刚)发布(?=$|[的职岗]|时间)|发布(?:的(?=.{0,6}(?:职位|岗位|招聘))|时间|日期)/giu;
+/** Whether the words that send speak only of the past, in a short name. */
+export function sendsOnlyInThePast(text: string): boolean {
+  return text.length <= 24 && SUBMIT_TEXT_PATTERN.test(text) && !SUBMIT_TEXT_PATTERN.test(text.replace(PAST, " "));
+}
 /** The names a developer gave a button that sends, such as "btnSubmit" or "submit_form". */
 export const SUBMIT_NAME_PATTERN = /(?:^|[^a-zA-Z])(?:[sS]ubmit|[tT]ijiao|[tT]oudi|[fF]asong|[dD]a[zZ]haohu)(?![a-z])|[a-z0-9](?:Submit|Tijiao|Toudi|Fasong)(?![a-z])/u;
 export const SUBMIT_CLASS_PATTERN = /(?:^|\s)(?:js-)?(?:(?:btn|button)-(?:submit|apply|send|deliver|start-?chat)|(?:submit|apply|send|deliver|start-?chat)-(?:btn|button))(?=\s|$)/iu;

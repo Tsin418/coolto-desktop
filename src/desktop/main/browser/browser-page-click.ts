@@ -15,8 +15,10 @@ import { heldNote, leftNote, refusesOnlyItsType } from "./browser-left-notes.js"
 import { whereItLeads } from "./browser-next-step.js";
 import { readableHint, shownBy } from "./browser-click-words.js";
 import { hidesFromOthers } from "./browser-commit-words.js";
+import { asksFacts, choosingSends, setsState } from "./browser-safe-answers.js";
 import type { ActiveTabContext, ActiveTabResolver, WriteAccessLifecycle } from "./browser-page-operator-ports.js";
-import { safeClick, type SafeClick, type SafeKind } from "./browser-safe-clicks.js";
+import { safeClick, whyNotChoose, whyNotEntry, type SafeClick, type SafeKind } from "./browser-safe-clicks.js";
+import { asksFor } from "./browser-safe-words.js";
 import type { SendGuardMode } from "./browser-send-guard-script.js";
 
 export interface PageClickOutcome {
@@ -42,6 +44,9 @@ const MODES: Record<Allowed["kind"], SendGuardMode> = {
 
 /** Presses one element for the Agent, or opens the link that leads to the application form. */
 export class BrowserPageClick {
+  /** What was pressed last, when it opens something to choose from. */
+  #opener: { tabId: string; fillId: string } | null = null;
+
   public constructor(
     private readonly tabs: ActiveTabResolver,
     private readonly choices: BrowserChoiceWatcher,
@@ -49,8 +54,11 @@ export class BrowserPageClick {
     private readonly lifecycle: Pick<WriteAccessLifecycle, "onNextLeft" | "onLeftToUser"> = {},
   ) {}
 
-  /** For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in. */
-  public async assertAllowed(ctx: ActiveTabContext, fillId: string, use: AnswerUse = "entry"): Promise<string | undefined> {
+  /**
+   * For an answer, such as an entry of a list. What opens another page is none, and would lose what is filled in.
+   * `label`: the name of the field whose list it is.
+   */
+  public async assertAllowed(ctx: ActiveTabContext, fillId: string, use: AnswerUse = "entry", label = ""): Promise<string | undefined> {
     const hint = await this.#hintOf(ctx, fillId);
     this.#refuse(hint, ctx, fillId);
     const hides = use === "untick" ? hidesFromOthers(shownBy(readableHint(hint))) : "";
@@ -58,8 +66,18 @@ export class BrowserPageClick {
     if ([hint, ...hint.reaches ?? []].some(({ leaves }) => leaves)) {
       throw new Error("leaves_page：这一项是打开另一个网页的链接，不是答案，没有点；点了会丢掉已经填好的内容");
     }
+    const isMail = ctx.origin && browserSitePolicyForOrigin(ctx.origin);
+    const why = use === "entry" && !isMail ? whyNotEntry(hint, label) : "";
+    if (why) throw new Error(leftNote({ ...this.#leave(hint, ctx, fillId), why }));
     if (use !== "entry") this.#allow(hint, ctx, fillId, "answer");
     return hint.seen;
+  }
+
+  /** Choosing in this field may be all it takes to send what is chosen. */
+  public async assertChoosesOnly(ctx: ActiveTabContext, fillId: string, label: string): Promise<void> {
+    if (!choosingSends(label, false) && !setsState(label) && asksFacts(label) || ctx.origin && browserSitePolicyForOrigin(ctx.origin)) return;
+    const why = whyNotChoose(await this.#hintOf(ctx, fillId), label);
+    if (why) throw new Error(`user_decides：「${label.slice(0, 60)}」${why}，没有选择；请告诉用户在网页上自己选`);
   }
 
   public async click(ctx: ActiveTabContext, fillId: string): Promise<PageClickOutcome> {
@@ -84,6 +102,7 @@ export class BrowserPageClick {
     };
     const picked = await this.choices.around(ctx.webContents, ctx.tabId, fillId,
       () => actOnWhatWasSeen(hint, look, ({ seen }) => performPageClick(ctx.webContents, fillId, seen)));
+    if (kind !== "answer") this.#opener = kind === "look" && shownBy(readableHint(hint)).some(asksFor) ? { tabId: ctx.tabId, fillId } : null;
     if (kind === "go-on") await nextPageShown(ctx.webContents);
     else if (mode !== "click") await delay(ANSWERS_MS);
     if (picked) this.fillLog.record(picked.fillId, picked.meta, ctx.tabId, urlOf(ctx.webContents));
@@ -97,7 +116,7 @@ export class BrowserPageClick {
 
   async #hintOf(ctx: ActiveTabContext, fillId: string): Promise<ClickTargetHint> {
     const url = urlOf(ctx.webContents);
-    const open = this.choices.openField?.(ctx.tabId) ?? null;
+    const open = this.choices.openField?.(ctx.tabId) ?? (this.#opener?.tabId === ctx.tabId ? this.#opener.fillId : null);
     const hint = await readClickTargetHint(ctx.webContents, fillId, this.fillLog.writtenHere(ctx.tabId, url), open);
     if (!hint) throw new Error("目标元素不存在（element_not_found）");
     return hint.around ? { ...hint, around: { ...hint.around, afterForm: this.fillLog.writtenOnSite(ctx.tabId, url) } } : hint;

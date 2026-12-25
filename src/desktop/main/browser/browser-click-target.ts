@@ -33,6 +33,16 @@ export interface PressEvidence {
   closes: boolean;
   /** It stands beside the filters of a list. */
   filters: boolean;
+  /** A tick or a switch that stands for itself: what it says is the whole question. */
+  alone: "tick" | "switch" | "";
+  /** The same button stands in every row of a list. */
+  rows: boolean;
+  /** It stands in a conversation, where an answer is a message. */
+  chat: boolean;
+  /** Another button here sends what is chosen, or goes on with it. */
+  sends: boolean;
+  /** What stands beside it, and the heading of its part of the page. */
+  near: string;
 }
 
 /** type 为规范化后的 .type；typeAttribute 为页面声明的原始 type（旧调用方可不提供）。 */
@@ -52,7 +62,7 @@ export type ClickTargetHint = ReadOnlyWebmailClickTarget & {
   opensList?: boolean;
   /** It shows a canvas and no words: only a person sees what it says. */
   painted?: boolean;
-  /** The code written on the element itself: its "onclick", or an address that is code. */
+  /** The code written on the element and around it, such as "onclick", or an address that is code. */
   code?: string;
   /** Points of the one drawing on it, under the same condition. */
   drawing?: Array<[number, number]>;

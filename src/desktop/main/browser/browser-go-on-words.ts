@@ -2,7 +2,7 @@ import { isArrowOnly } from "./browser-arrow-icon.js";
 import type { ClickTargetHint } from "./browser-click-target.js";
 import { plainWords, shownBy } from "./browser-click-words.js";
 
-const OTHERWISE = "添加|新增|增加|上传|浏览|查看|阅读|加载|搜索|选择|编辑|了解|逛|沟通|聊|深造|教育|学习|攻读";
+const OTHERWISE = "添加|新增|增加|上传|浏览|查看|阅读|加载|搜索|选择|编辑|修改|了解|逛|沟通|聊|深造|教育|学习|攻读";
 const OTHERWISE_EN = "month|year|week|day|slide|image|photo|picture|video|job|adding|browsing|reading|editing|uploading|shopping|searching|exploring|looking|steps";
 const PART = "(?:步|页|题|项(?!目)|张|环节|部分|节|屏|个(?!月|年|周|岗位|职位|公司))";
 /** Written on a button, in any place of its text. */

@@ -7,7 +7,7 @@ import { tagAccessibleElements } from "./browser-accessibility-tagger.js";
 import { pickCalendarDate } from "./browser-calendar-picker.js";
 import { buildSetCheckedScript } from "./browser-check-script.js";
 import { normalizeSummary, type RawFieldSummary } from "./browser-element-summary.js";
-import { isActionEntry } from "./browser-click-guards.js";
+import { answerDoes } from "./browser-safe-answers.js";
 import { buildFillScript } from "./browser-fill-script.js";
 import { executeInSameOriginFrames } from "./browser-frame-execution.js";
 import { buildLazySectionsScript } from "./browser-lazy-sections-script.js";
@@ -120,7 +120,7 @@ export async function selectPageOption(
     // A native list can hold commands instead of answers.
     if (result?.reason === "judge_entry") {
       const entry = String(result.entry ?? "");
-      if (isActionEntry(entry)) {
+      if (answerDoes([entry], label ?? "")) {
         throw new Error(`「${entry.slice(0, 40)}」不是答案，选它会直接投递、联系对方或删除内容，没有选择；请让用户自己操作`);
       }
       result = await choose(entry);

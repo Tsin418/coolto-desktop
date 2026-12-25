@@ -58,3 +58,28 @@ test("mail sites keep their own list", async () => {
   await click();
   assert.deepEqual(pressed, ["收件箱"]);
 });
+
+/** A field with a list of its own, or a native one, answered as the whole-form tool does. */
+async function choose(page: MiniNode, value: string) {
+  const mini = miniPage(page);
+  const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false, isCrashed: () => false, getURL: () => "https://hr.example/apply", executeJavaScript: async (script: string) => mini.run<unknown>(script) });
+  const operator = new BrowserPageOperatorImpl(new BrowserWriteAccessGate(), { resolve: () => ({ tabId: "t", origin: "https://hr.example", webContents: contents }) as never },
+    { start: async () => undefined }, { onGranted() {}, onRevoked() {}, onLeftToUser: () => true }, { pick: async () => [] });
+  operator.grantWriteAccess("approved");
+  return operator.selectOption("f", value);
+}
+
+test("an entry of a list is judged like every button before it is pressed", async () => {
+  const pressed: string[] = [];
+  const list = (label: string, ...texts: string[]): MiniNode => el("div", {}, el("input", { "data-fill-id": "f", role: "combobox", "aria-label": label, readonly: "", "aria-expanded": "true", "aria-controls": "l" }),
+    { ...el("ul", { role: "listbox", id: "l" }), children: texts.map((text) => ({ ...el("li", { role: "option" }, text), on: { click: () => { pressed.push(text); } } })) });
+  await assert.rejects(choose(list("处理方式", "接受 Offer", "暂不处理"), "接受 Offer"), /left_to_user.*「接受 Offer」/u);
+  assert.deepEqual(pressed, []);
+});
+
+test("choosing the resume that is sent is the user's where nothing else sends it", async () => {
+  const select = el("select", { "data-fill-id": "f", "aria-label": "选择投递的简历" }, el("option", { value: "a" }, "中文简历"));
+  await assert.rejects(choose(select, "中文简历"), /user_decides.*没有别的发送按钮/u);
+  const said = await choose(el("div", {}, select, el("button", {}, "投递")), "中文简历").then(() => "", (error: Error) => error.message);
+  assert.doesNotMatch(said, /user_decides/u);
+});

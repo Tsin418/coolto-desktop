@@ -102,6 +102,13 @@ const DESCRIBED_SCRIPT = `
     .map((id) => el.ownerDocument.getElementById(id)).map((node) => node ? String(node.textContent) : '').join(' ').trim().slice(0, 200), '');`;
 
 const DESCRIBE_SCRIPT = `
+  /** Code written on the element for any part of a click, and on what stands around it: the same click reaches that too. */
+  const ON = ['onclick', 'onmousedown', 'onmouseup', 'onpointerdown', 'onpointerup', 'ontouchstart', 'ontouchend'];
+  const codeOf = (target, isAlone) => fact(() => {
+    const found = [/^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''];
+    for (let at = target, depth = 0; at && at.tagName !== 'BODY' && depth < (isAlone ? 1 : 8); at = up(at), depth += 1) found.push(...ON.map((name) => attr(at, name)));
+    return found.filter(Boolean).join(' ').trim().slice(0, 800);
+  }, '');
   const describe = (target, keepWords) => {
     const words = keepWords ? wordsOf(target).trim() : '';
     const choice = target.tagName === 'INPUT' && ['checkbox', 'radio'].includes(target.type);
@@ -133,7 +140,7 @@ const DESCRIBE_SCRIPT = `
       icon: keepWords && ['BUTTON', 'A'].includes(target.tagName) || attr(target, 'role') === 'button' ? iconOf(target, words + value) : '',
       painted: keepWords && !hasWords(words + value) && (target.tagName === 'CANVAS' || !!target.querySelector('canvas')),
       opensList: attr(target, 'role') === 'combobox' || attr(target, 'aria-haspopup') === 'listbox',
-      code: [attr(target, 'onclick'), /^\\s*javascript:/i.test(attr(target, 'href')) ? attr(target, 'href') : ''].join(' ').trim().slice(0, 400),
+      code: codeOf(target, !keepWords || isAnswer(target)),
       drawing: keepWords && !hasWords(words + value) ? drawingOf(target) : [],
     };
   };

@@ -75,3 +75,13 @@ test("a list drawn from plain elements is logged under the question beside it", 
   const trigger = await run(page, buildListTriggerScript("f")) as unknown as { id: string };
   assert.equal((await run(page, buildOpenListScript("f", trigger.id)) as { label?: string }).label, "所在城市");
 });
+
+test("words for a chat stay a draft: leaving its field could send them", async () => {
+  for (const [placeholder, leaves] of [["请输入消息，按回车发送", false], ["Type your message", false], ["请输入自我介绍", true]] as Array<[string, boolean]>) {
+    const heard: string[] = [];
+    const note = (event: { type: string }) => { heard.push(event.type); };
+    const result = await run(miniPage(input({ placeholder }, { input: note, change: note, blur: note })), buildFillScript("f", "您好"));
+    assert.equal(result.valueAfter, "您好");
+    assert.equal(heard.includes("change") || heard.includes("blur"), leaves, placeholder);
+  }
+});

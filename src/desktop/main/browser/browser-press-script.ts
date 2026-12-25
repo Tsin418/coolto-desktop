@@ -1,3 +1,5 @@
+import { SEND_GUARD_KEY } from "./browser-send-guard-script.js";
+
 /**
  * Mouse and focus as a component expects them. Many open a list on mousedown and not on click, and
  * wait for focus events, which a page does not send while its window is behind the chat window.
@@ -57,9 +59,15 @@ export const PRESS_SCRIPT = `
     }
     pointer('pointerup', 0); mouse('mouseup', 0);
   };
+  /** Tells the guard which click is the assistant's; the page may press other buttons of its own because of it. */
+  const asOwn = (el, act) => {
+    const guard = window[${JSON.stringify(SEND_GUARD_KEY)}];
+    if (guard) guard.own = el;
+    try { act(); } finally { if (guard) guard.own = null; }
+  };
   /** A list that closes on mousedown takes its entry away; the entry then gets no click. */
   const press = (el) => {
     pointAt(el);
-    if (el.isConnected) el.click();
+    if (el.isConnected) asOwn(el, () => el.click());
   };
 `;
