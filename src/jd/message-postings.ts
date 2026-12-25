@@ -3,7 +3,7 @@
  * what stands with it; what cannot be told apart stays together rather than going to the wrong job.
  */
 import { isEmployerName } from "./employer-words.js";
-import { kindOf, layOut } from "./message-layout.js";
+import { kindOf, layOut, MAX_POSTINGS } from "./message-layout.js";
 import { ASKED } from "./posting-lines.js";
 import { hasMarker, readShortLine, withoutMarker, type ShortLine } from "./posting-short-line.js";
 import { englishPlace } from "./posting-place-en.js";
@@ -49,7 +49,7 @@ export function messagePostings(lines: readonly string[]): PostingPart[] {
   if (keys.size < 2) return [];
   return blocks.map(({ line, own, shared, at }) => ({
     title: line?.role ?? nameOf(lines[at]!), text: [...shared, ...(shared.length ? [""] : []), own].join("\n"),
-  })).slice(0, 30);
+  })).slice(0, MAX_POSTINGS);
 }
 
 /** What a line says besides its number, its link and its facts, when no job is recognized in it. */

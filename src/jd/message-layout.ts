@@ -133,3 +133,6 @@ function employerAbove(top: readonly string[]): string | undefined {
   }));
   return names.size === 1 ? [...names][0] : undefined;
 }
+
+/** More jobs than this in one text are not read; the box says so. */
+export const MAX_POSTINGS = 100;

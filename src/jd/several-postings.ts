@@ -1,8 +1,8 @@
 /** A text that holds several jobs, each with its own name and its own requirements. */
 import { listedPostings } from "./listed-postings.js";
-import { kindOf, layOut } from "./message-layout.js";
+import { kindOf, layOut, MAX_POSTINGS } from "./message-layout.js";
 import { belongsToAJob, messagePostings, nameOf } from "./message-postings.js";
-import { titleOnLine } from "./posting-identity.js";
+import { labelledCompany, titleOnLine } from "./posting-identity.js";
 import { ASKED, atLabels } from "./posting-lines.js";
 import { readShortLine } from "./posting-short-line.js";
 import { hasRequirementSections, splitRequirementLines } from "./requirement-lines.js";
@@ -14,7 +14,7 @@ export interface PostingPart {
   sourceUrl?: string;
 }
 
-const MAX_PARTS = 30;
+export { MAX_POSTINGS };
 /** What stands above the first job, such as the company, belongs to all of them unless it is long. */
 const MAX_SHARED_LENGTH = 600;
 const MAX_HEADING_LENGTH = 200;
@@ -59,7 +59,8 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
     next = at;
     return true;
   }).reverse();
-  if (new Set(jobs.map(({ title }) => shortened(title))).size < 2) return [];
+  const oneName = new Set(jobs.map(({ title }) => shortened(title))).size < 2;
+  if (jobs.length < 2) return [];
   const start = jobs[0]!.at;
   const above = lines.slice(0, start).join("\n").trim();
   // Duties and requirements above the first name are a job whose name was not recognized. It must
@@ -73,7 +74,12 @@ function describedPostings(lines: readonly string[]): PostingPart[] {
   const below = saidBelowAll(owns);
   const parts = jobs.map(({ title }, index) => ({ title,
     text: [sharedWith(shared, blocks[index]!.shared), owns[index]!, index < jobs.length - 1 ? below : ""].filter(Boolean).join("\n\n") }));
-  return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_PARTS);
+  // Jobs of one name are several only when each says a company of its own.
+  if (oneName) {
+    const companies = parts.map(({ text }) => labelledCompany(text));
+    if (companies.some((company) => !company) || new Set(companies).size < parts.length) return [];
+  }
+  return [...(unnamed ? [{ title: nameOf(above.split("\n", 1)[0]!), text: above }] : []), ...parts].slice(0, MAX_POSTINGS);
 }
 
 /** "Vice President, …" and "VP, …" name one job. */

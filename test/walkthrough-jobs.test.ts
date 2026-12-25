@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { findDuplicateJd } from "../src/jd/duplicates.js";
 import { readJdTextHints, splitRequirementLines } from "../src/jd/requirement-lines.js";
+import { MAX_POSTINGS, splitPostings } from "../src/jd/several-postings.js";
 
 const pasted = (ending: string) => ["后端开发工程师", "广州 · 校招 · 全职", "岗位职责", "- 负责核心业务系统的服务端设计与开发；", "- 参与系统性能优化与稳定性建设。",
   "任职要求", "- 2027 届本科及以上学历；", "- 熟悉 Java 或 Go，了解 MySQL。", ending].join("\n");
@@ -16,6 +17,18 @@ test("the last day to apply is no requirement, so the page of a pasted job is kn
 
 const block = (company: string, title: string) => [`公司：${company}`, `岗位名称：${title}`, "岗位职责", `- 负责${company}的产品规划与落地；`,
   "任职要求", "- 本科及以上学历；", "- 有两年以上产品经验。", ""].join("\n");
+
+test("jobs of one name at different companies are not taken for one", () => {
+  const parts = splitPostings([block("星河科技", "产品经理"), block("云帆网络", "产品经理"), block("青山软件", "产品经理")].join("\n"));
+  assert.deepEqual(parts.map(({ text }) => readJdTextHints(text).company), ["星河科技", "云帆网络", "青山软件"]);
+  assert.deepEqual(splitPostings([block("星河科技", "产品经理"), block("星河科技", "产品经理")].join("\n")), []);
+});
+
+test("forty jobs pasted at once are all read", () => {
+  const text = Array.from({ length: 40 }, (_, index) => block(`第${index}号科技`, index % 2 ? "产品经理" : "数据分析师")).join("\n");
+  assert.ok(MAX_POSTINGS >= 100);
+  assert.equal(splitPostings(text).length, 40);
+});
 
 test("a company beside the title is read when the posting speaks of it", () => {
   const text = ["Product Manager - Monzo", "London", "About the role", "Monzo is a bank that lives on your phone.", "Requirements", "- 3 years of product work"].join("\n");

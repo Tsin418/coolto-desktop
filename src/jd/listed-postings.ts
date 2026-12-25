@@ -2,6 +2,7 @@
  * A text that only lists openings, as recruiting articles, chat groups and tables do: a name each,
  * sometimes a line or two below, and no requirements that could tell them apart.
  */
+import { MAX_POSTINGS } from "./message-layout.js";
 import { entryEmployer } from "./posting-employer.js";
 import { ASKED, hasBullet, withoutBullet } from "./posting-lines.js";
 import { isRoleName, withoutFacts, ZH_PLACES } from "./posting-vocabulary.js";
@@ -116,5 +117,5 @@ function tableRows(lines: readonly string[]): PostingPart[] {
 }
 
 function distinct(parts: PostingPart[]): PostingPart[] {
-  return parts.filter((part, at) => parts.findIndex((other) => other.title === part.title && other.text === part.text) === at).slice(0, 30);
+  return parts.filter((part, at) => parts.findIndex((other) => other.title === part.title && other.text === part.text) === at).slice(0, MAX_POSTINGS);
 }

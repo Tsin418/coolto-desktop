@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 
 import type { JobPageLink } from "@desktop/types";
-import { splitPostings } from "../../../../jd/several-postings";
+import { MAX_POSTINGS, splitPostings } from "../../../../jd/several-postings";
 import { ipcErrorText } from "../app/ipc-error-text";
 import { translate, translateFormat } from "../i18n/locale";
 import { desktopApi } from "../lib/desktop-api";
@@ -47,7 +47,12 @@ export function useJdSource(form: Ref<JdFormModel>, typed: Set<JdFormField>, ena
     if (asking.value && pages.opening.value.has(asking.value)) return translate(OPENING_IN_BACKGROUND);
     if (notice.value || links.value.length || !found.value.length) return notice.value;
     const title = chosen.value === undefined ? undefined : found.value[chosen.value]?.title;
-    if (title === undefined) return translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
+    if (title === undefined) {
+      const said = translateFormat("认出 {count} 个岗位，核对后一起存下；要改哪个就点开它。", { count: found.value.length });
+      // What stands beyond the limit is not listed, and the user has to know.
+      return found.value.length < MAX_POSTINGS ? said
+        : `${said} ${translateFormat("一次最多认 {max} 个，后面的没有读：存下这些后，把剩下的再贴一次。", { max: MAX_POSTINGS })}`;
+    }
     return found.value.length > 1
       ? translateFormat("这段文字里还有 {count} 个岗位，正在填写“{title}”。保存后会接着填写其他岗位。", { count: found.value.length, title })
       : translateFormat("接着填写最后一个岗位“{title}”。", { title });
